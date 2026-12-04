@@ -166,6 +166,6 @@ This project was built by a team of Claude Code agents, coordinated by the orche
 - **Private or Incognito windows** lose the library when the window closes. Browsers can also clear site data under storage pressure, and "Clear site data" deletes the library. Export regularly.
 - **k-means is random.** The same photo can give slightly different colors from run to run. Raising the accuracy setting (more attempts) makes results more stable.
 - **Single-threaded OpenCV.js build** (no threads, no SIMD). Extraction runs on one worker thread, which is why images are shrunk first.
-- **Netlify badge (free tier).** Netlify injects a badge into every page. Its script is allowed by two hashes in the page CSP. The style hash matches the 1280×800 window only, so at other sizes the badge shows unstyled. Details: `docs/04-netlify-deployment.md` §3.1.
+- **Netlify badge (free tier).** Netlify injects a badge into every page. Its script is allowed by one hash in `script-src`. Its inline CSS needs `'unsafe-inline'` in `style-src`, because the CSS embeds the window size and no hash can cover every size. Scripts stay strict. Details: `docs/04-netlify-deployment.md` §3.1.
 - **About 11 MB first load** (`opencv.js` is 10,964,323 bytes). The browser caches it for later visits. Netlify's compressed transfer size is *unverified* until the first live deploy.
 - **Browsers other than Chromium** are *unverified*.

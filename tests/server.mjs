@@ -49,7 +49,9 @@ export function startServer(port = PORT) {
   return http.createServer((req, res) => {
     const url = new URL(req.url, 'http://x');
     const pathname = decodeURIComponent(url.pathname);
-    const file = path.join(ROOT, pathname === '/' ? 'index.html' : pathname);
+    let file = path.join(ROOT, pathname === '/' ? 'index.html' : pathname);
+    // Netlify "Pretty URLs": /how-it-works is served from how-it-works.html. _headers still match the REQUESTED path (not the file).
+    if (!path.extname(file) && !fs.existsSync(file) && fs.existsSync(file + '.html')) file += '.html';
     const ok = file.startsWith(ROOT) && fs.existsSync(file) && fs.statSync(file).isFile() && path.basename(file) !== '_headers';
     if (!ok) { res.writeHead(404, { 'Content-Type': 'text/plain', 'X-Content-Type-Options': 'nosniff' }); return res.end('Not found'); }
     const h = { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' };

@@ -75,35 +75,33 @@ The live file is `public/_headers`. It is the verified `knowledge/netlify-deploy
 /css/*
   Cache-Control: public, max-age=0, must-revalidate
 
-# Page CSP (HTML documents only, listed per page so it never stacks): no eval, no 'unsafe-inline', same-origin only.
+# Page CSP (HTML documents only, listed per page so it never stacks): no eval, no inline scripts, same-origin only.
 # Every HTML page is listed twice: the .html path and the Netlify "Pretty URLs" path (Netlify serves /how-it-works.html at /how-it-works).
 # Headers match the requested path, so a rule for .html does NOT cover the pretty URL.
 # img-src: Blob URL thumbnails and data: placeholders. media-src: webcam preview (mediastream:, blob:).
-# style-src 'self': no inline <style> or style="" attributes in our HTML; CSSOM (el.style.x = ...) is not blocked.
-# Netlify badge (injected by Netlify on free-tier sites, just before </body>): its srcdoc iframe carries one inline <style> and one inline <script>.
-#   sha256 of the <script> text (stable across viewports; verified against Chrome's report):
-#     'sha256-BkKP2XO6WOEc3kXOiLr2ZoY83hamalKjPY9xBcbXVuw='
-#   sha256 of the <style> text (Netlify builds it with window.innerWidth/innerHeight in the :root rule, so it changes with the window size;
-#   this hash matches the 1280x800 viewport only). Reproduce with docs/04-netlify-deployment.md §3.1.
-#   No hash is needed for style="" attributes (the badge has none). Update both hashes if Netlify changes its badge script.
+# script-src: 'self' plus ONE hash, for the Netlify badge's inline <script> (its text is the same on every viewport). No 'unsafe-inline' or 'unsafe-eval'.
+#   'sha256-BkKP2XO6WOEc3kXOiLr2ZoY83hamalKjPY9xBcbXVuw='  (recompute if Netlify changes its badge script)
+# style-src: 'unsafe-inline' is a deliberate, owner-approved exception for the Netlify badge. Its inline <style> embeds window.innerWidth/innerHeight,
+#   so no hash can match every window size. Risk is limited to CSS injection; scripts stay strict. Do not add a style hash here: with a hash or nonce
+#   present, browsers ignore 'unsafe-inline'.
 /
   Cache-Control: public, max-age=0, must-revalidate
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-BkKP2XO6WOEc3kXOiLr2ZoY83hamalKjPY9xBcbXVuw='; worker-src 'self'; img-src 'self' blob: data:; media-src 'self' blob: mediastream:; style-src 'self' 'sha256-klHda066LIlIo80KBPffD41FmhyW0AyzATtgqLvl6lc='; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-BkKP2XO6WOEc3kXOiLr2ZoY83hamalKjPY9xBcbXVuw='; worker-src 'self'; img-src 'self' blob: data:; media-src 'self' blob: mediastream:; style-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'
 /index.html
   Cache-Control: public, max-age=0, must-revalidate
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-BkKP2XO6WOEc3kXOiLr2ZoY83hamalKjPY9xBcbXVuw='; worker-src 'self'; img-src 'self' blob: data:; media-src 'self' blob: mediastream:; style-src 'self' 'sha256-klHda066LIlIo80KBPffD41FmhyW0AyzATtgqLvl6lc='; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-BkKP2XO6WOEc3kXOiLr2ZoY83hamalKjPY9xBcbXVuw='; worker-src 'self'; img-src 'self' blob: data:; media-src 'self' blob: mediastream:; style-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'
 /how-it-works
   Cache-Control: public, max-age=0, must-revalidate
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-BkKP2XO6WOEc3kXOiLr2ZoY83hamalKjPY9xBcbXVuw='; worker-src 'self'; img-src 'self' blob: data:; media-src 'self' blob: mediastream:; style-src 'self' 'sha256-klHda066LIlIo80KBPffD41FmhyW0AyzATtgqLvl6lc='; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-BkKP2XO6WOEc3kXOiLr2ZoY83hamalKjPY9xBcbXVuw='; worker-src 'self'; img-src 'self' blob: data:; media-src 'self' blob: mediastream:; style-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'
 /how-it-works.html
   Cache-Control: public, max-age=0, must-revalidate
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-BkKP2XO6WOEc3kXOiLr2ZoY83hamalKjPY9xBcbXVuw='; worker-src 'self'; img-src 'self' blob: data:; media-src 'self' blob: mediastream:; style-src 'self' 'sha256-klHda066LIlIo80KBPffD41FmhyW0AyzATtgqLvl6lc='; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-BkKP2XO6WOEc3kXOiLr2ZoY83hamalKjPY9xBcbXVuw='; worker-src 'self'; img-src 'self' blob: data:; media-src 'self' blob: mediastream:; style-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'
 /resources
   Cache-Control: public, max-age=0, must-revalidate
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-BkKP2XO6WOEc3kXOiLr2ZoY83hamalKjPY9xBcbXVuw='; worker-src 'self'; img-src 'self' blob: data:; media-src 'self' blob: mediastream:; style-src 'self' 'sha256-klHda066LIlIo80KBPffD41FmhyW0AyzATtgqLvl6lc='; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-BkKP2XO6WOEc3kXOiLr2ZoY83hamalKjPY9xBcbXVuw='; worker-src 'self'; img-src 'self' blob: data:; media-src 'self' blob: mediastream:; style-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'
 /resources.html
   Cache-Control: public, max-age=0, must-revalidate
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-BkKP2XO6WOEc3kXOiLr2ZoY83hamalKjPY9xBcbXVuw='; worker-src 'self'; img-src 'self' blob: data:; media-src 'self' blob: mediastream:; style-src 'self' 'sha256-klHda066LIlIo80KBPffD41FmhyW0AyzATtgqLvl6lc='; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-BkKP2XO6WOEc3kXOiLr2ZoY83hamalKjPY9xBcbXVuw='; worker-src 'self'; img-src 'self' blob: data:; media-src 'self' blob: mediastream:; style-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'
 
 # Worker CSP: a dedicated worker enforces the policy delivered with its own script. The official opencv.js 4.13.0
 # calls new Function() (embind), so ONLY the worker gets 'unsafe-eval'. It also permits Wasm compilation. The page stays eval-free.
@@ -137,33 +135,31 @@ Headers are global for all deploy contexts. Custom headers don't apply to proxie
 **Upgrading OpenCV:** add `vendor/opencv-4.14.0/opencv.js` and change the one `importScripts` URL.
 Never overwrite the file in place under an `immutable` path, because browsers would keep the old copy for a year.
 
-### 3.1 Netlify badge and its CSP hashes
+### 3.1 Netlify badge and its CSP
 
 Netlify's free tier injects a badge into every HTML page, just before `</body>`:
 `<script async src="/.netlify/scripts/hud?variant=public" data-nf-variant="public" data-netlify-site-id="…" data-app-host="app.netlify.com" data-account-tier="free">`.
-The script is same-origin, so `script-src 'self'` allows it. It then builds a `srcdoc` iframe whose inline `<style>` and inline `<script>`
-inherit our page CSP and are blocked unless hashed. The owner decided to allow the badge with these hashes. `'unsafe-inline'` and
-`'unsafe-eval'` are **not** allowed on pages.
+The script is same-origin, so `script-src 'self'` allows it. It builds a `srcdoc` iframe with an inline `<style>` and an inline `<script>`. Those
+inherit our page CSP, so each one needs an allowance.
 
-- `script-src 'sha256-BkKP2XO6WOEc3kXOiLr2ZoY83hamalKjPY9xBcbXVuw='`: the badge's inline `<script>`. Stable: the same text on every viewport
-  (checked at 390×844, 1280×800 and 1920×1080). Chrome reported the same hash.
-- `style-src 'sha256-klHda066LIlIo80KBPffD41FmhyW0AyzATtgqLvl6lc='`: the badge's inline `<style>`. **Viewport-dependent.** The first line of the
-  style is `:root{--nl-vw:${window.innerWidth}px;--nl-vh:${window.innerHeight}px}`, so the text, and its hash, changes with the window size.
-  This hash matches **1280×800 only** (verified in Chromium). At 1280×720, 1440×900, 1920×1080, 390×844 and others, the hash differs and the browser
-  blocks the badge's style. Chrome and Safari both report it (Safari: "Refused to apply a stylesheet ... (about:srcdoc, line 1)"). The badge script
-  still runs, so the badge is unstyled at most window sizes.
-- No hash is needed for `style=""` attributes or `setAttribute('style')`: the badge's markup has no `style` attributes, and its `.style.*` writes
-  go through CSSOM (`cssText`, `setProperty`), which CSP does not block in any engine. So `'unsafe-hashes'` is not needed.
-- `form-action 'none'` also applies to the badge's "Build this site" form (`action="https://app.netlify.com/start"`). In headless Chromium a
-  `requestSubmit()` produced no form-action violation and opened no popup, so whether the form is blocked is *unverified*.
-- **Reproduce the hashes:** load the live page in Chromium at the viewport you care about, read `iframe.getAttribute('srcdoc')`, take the text between
-  `<style>…</style>` and `<script>…</script>` exactly as it is, and compute `sha256` in base64. Or read the CSP console error, which prints the hash.
-- **Maintenance:** Netlify can change the badge script at any time. When that happens, the badge's CSP errors come back. Recompute both hashes
-  (above), update `public/_headers` on every page CSP line (`/`, `/index.html`, `/how-it-works`, `/how-it-works.html`, `/resources`,
-  `/resources.html`), and rerun §5. Do not replace the hashes with `'unsafe-inline'`.
-- **Open decision (owner):** a style that works at every window size needs either one hash per viewport (not practical), `'unsafe-inline'` in
-  `style-src` only (breaks the no-unsafe-inline rule), or dropping the badge (not possible on the free tier from our side). Until then, the badge
-  is functional but mostly unstyled.
+- **Script: one hash, `'sha256-BkKP2XO6WOEc3kXOiLr2ZoY83hamalKjPY9xBcbXVuw='`.** The badge's inline `<script>` text is the same on every viewport
+  (checked at 390×844, 1280×800 and 1920×1080), so the hash works everywhere. Chrome reports the same value. No `'unsafe-inline'` and no
+  `'unsafe-eval'` in `script-src`, so arbitrary inline script stays blocked.
+- **Style: `'unsafe-inline'` in `style-src` (owner decision, option c).** The badge's `<style>` starts with
+  `:root{--nl-vw:${window.innerWidth}px;--nl-vh:${window.innerHeight}px}`, so its text, and any hash of it, changes with the window size.
+  A style hash matched 1280×800 only (verified), and the badge was unstyled everywhere else, in Chrome and in Safari. A hash cannot cover every
+  window size, so `'unsafe-inline'` is the only way to style the badge. Do **not** add a style hash alongside it: with a hash or nonce present,
+  browsers ignore `'unsafe-inline'`, and the badge goes unstyled again.
+- **Risk accepted:** `'unsafe-inline'` lets injected inline CSS run. It cannot run script, and scripts stay strict (one hash). The app's own HTML
+  has no `<style>` or `style=""`, and the JS uses CSSOM (`el.style.x = …`), which CSP never blocks.
+- **No `'unsafe-hashes'` needed.** The badge's markup has no `style=""` attributes and no `setAttribute('style')`. Its `.style.*` writes are CSSOM
+  (`cssText`, `setProperty`).
+- **Unverified:** whether `form-action 'none'` blocks the badge's "Build this site" form (`action="https://app.netlify.com/start"`). In headless
+  Chromium a `requestSubmit()` gave no form-action violation and opened no popup. Not checked in Safari (WebKit is not installed in this container).
+- **Maintenance:** if Netlify changes its badge script, the script hash changes. Recompute it from the live page: read
+  `iframe.getAttribute('srcdoc')`, take the text between `<script>…</script>` exactly, and compute `sha256` in base64. (Or read the Chrome CSP error,
+  which prints the hash.) Then update `script-src` on all six page rules (`/`, `/index.html`, `/how-it-works`, `/how-it-works.html`, `/resources`,
+  `/resources.html`) and rerun §5. Never swap the script hash for `'unsafe-inline'`.
 
 ## 4. Things to avoid
 
