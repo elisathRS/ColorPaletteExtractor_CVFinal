@@ -142,7 +142,7 @@ Internal helper tokens (not frozen, may change): `--hairline` (decorative edges 
 | `#btn-settings-reset` | `.btn.btn--plain` in `.sheet__footer` |
 | `#btn-settings-done` | `.btn.btn--primary` in `.sheet__footer` |
 | `#sheet-repair` | `dialog.sheet.glass` |
-| `#repair-engine`, `#repair-library`, `#repair-storage` | `.status-row` (+ `.kv` for storage details) |
+| `#repair-engine`, `#repair-library`, `#repair-storage` | Inner `div.status-row` (label + value) inside `section.sheet__section` (+ `.kv` for storage details). `.status-row` is not a class on the section. Settings and Repair may use `__header`/`__footer` differently; the CSS supports both |
 | `#btn-restart-engine`, `#btn-repair-export` | `.btn.btn--secondary` |
 | `#btn-open-reset` | `.btn.btn--destructive` inside `.sheet__section--danger` |
 | `#repair-details` | `details.disclosure` |
@@ -151,7 +151,7 @@ Internal helper tokens (not frozen, may change): `--hairline` (decorative edges 
 | `#input-rename` | `input.input` (`aria-invalid` on error + `.field__error`) |
 | `#btn-rename-save` | `.btn.btn--primary` |
 | `#btn-rename-cancel` | `.btn.btn--plain` |
-| `#dialog-reset` | `dialog.dialog[data-step]`; step content wrapped in `[data-step-for="1"]` / `[data-step-for="2"]` |
+| `#dialog-reset` | `dialog.dialog[data-step]`; the step buttons carry `data-step-for="1"` / `"2"` directly (no wrapper); one shared `#btn-reset-cancel` sits in the footer |
 | `#btn-reset-export`, `#btn-reset-continue` | `.btn.btn--secondary`, `.btn.btn--primary` (step 1) |
 | `#btn-reset-confirm` | `.btn.btn--destructive.btn--filled` (step 2) |
 | `#btn-reset-cancel` | `.btn.btn--plain` |
