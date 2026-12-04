@@ -84,8 +84,8 @@ test.describe('webcam', () => {
 
   for (const scheme of ['light', 'dark']) {
     for (const [bgName, bg] of [['white', '#ffffff'], ['black', '#000000']]) {
-      test(`capture button label ("Take photo") over a ${bgName} frame, ${scheme}`, async ({ browser }) => {
-        const context = await browser.newContext({ colorScheme: scheme, permissions: ['camera'], bypassCSP: true, baseURL: 'http://127.0.0.1:8090' });
+      test(`capture button label ("Take photo") over a ${bgName} frame, ${scheme}`, async ({ browser, baseURL }) => {
+        const context = await browser.newContext({ colorScheme: scheme, permissions: ['camera'], bypassCSP: true, baseURL });
         const page = await context.newPage();
         await A.openApp(page);
         await page.locator('#btn-use-camera').click();
