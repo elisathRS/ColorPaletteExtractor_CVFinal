@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Resources · Color Palette Extractor</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<a class="skip-link" href="#page-resources">Skip to content</a>
+<header class="toolbar glass">
+  <span class="toolbar__title">Color Palette Extractor</span>
+  <nav aria-label="Main" class="toolbar__tabs">
+    <a class="toolbar__tab" href="/">Back to the app</a>
+    <a class="toolbar__tab" href="/how-it-works.html">How it works</a>
+    <a class="toolbar__tab" href="/resources.html" aria-current="page">Resources</a>
+  </nav>
+</header>
+<main id="page-resources" class="page" tabindex="-1">
+  <a class="btn btn--secondary page__back" href="/">Back to the app</a>
+  <h1>Resources</h1>
+  <p class="page__lede">These links open other websites. This app doesn’t send them anything.</p>
+
+  <h2 id="opencv">OpenCV.js 4.13.0</h2>
+  <ul>
+    <li><a href="https://docs.opencv.org/4.13.0/d5/d10/tutorial_js_root.html" rel="noopener">OpenCV.js tutorials</a>: the official guide to OpenCV in the browser.</li>
+    <li><a href="https://docs.opencv.org/4.13.0/d0/d84/tutorial_js_usage.html" rel="noopener">Using OpenCV.js</a>: how to load and call it.</li>
+    <li><a href="https://docs.opencv.org/4.13.0/opencv.js" rel="noopener">Hosted opencv.js 4.13.0 build</a>: the file this app ships with (vendored, so the app never loads it from here).</li>
+  </ul>
+
+  <h2 id="kmeans">K-means</h2>
+  <ul>
+    <li><a href="https://docs.opencv.org/4.13.0/d1/d5c/tutorial_py_kmeans_opencv.html" rel="noopener">K-Means clustering in OpenCV</a>: the tutorial for the method used here.</li>
+    <li><a href="https://docs.opencv.org/4.13.0/de/d4d/tutorial_py_kmeans_understanding.html" rel="noopener">Understanding K-Means clustering</a>: the idea behind it, step by step.</li>
+  </ul>
+
+  <h2 id="web">Web platform</h2>
+  <ul>
+    <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Using_web_workers" rel="noopener">Using Web Workers (MDN)</a>: background threads in the browser.</li>
+    <li><a href="https://developer.mozilla.org/en-US/docs/WebAssembly" rel="noopener">WebAssembly (MDN)</a>: the program format OpenCV.js runs on.</li>
+    <li><a href="https://webassembly.org/" rel="noopener">webassembly.org</a>: the WebAssembly project home.</li>
+    <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/IndexedDB_API/Using_IndexedDB" rel="noopener">Using IndexedDB (MDN)</a>: the browser database that keeps your library.</li>
+    <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Storage_API" rel="noopener">Storage API (MDN)</a>: how much space the browser gives a site.</li>
+    <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria" rel="noopener">Storage quotas and eviction criteria (MDN)</a>: when a browser may remove saved data.</li>
+    <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia" rel="noopener">MediaDevices.getUserMedia() (MDN)</a>: how the camera is opened.</li>
+    <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Window/createImageBitmap" rel="noopener">createImageBitmap() (MDN)</a>: how photos are decoded.</li>
+    <li><a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/CSP" rel="noopener">Content Security Policy (MDN)</a>: the page rules that keep the app safe.</li>
+  </ul>
+
+  <h2 id="hosting">Hosting and tools</h2>
+  <ul>
+    <li><a href="https://docs.netlify.com/manage/routing/headers/" rel="noopener">Netlify custom headers and the _headers file</a>: how the security rules are set.</li>
+    <li><a href="https://developer.chrome.com/docs/devtools/storage/indexeddb" rel="noopener">Chrome DevTools: view and change IndexedDB data</a>: inspect the library.</li>
+    <li><a href="https://playwright.dev/" rel="noopener">Playwright</a>: the tool that runs the browser tests.</li>
+  </ul>
+
+  <h2 id="design">Design and accessibility</h2>
+  <ul>
+    <li><a href="https://developer.apple.com/design/human-interface-guidelines/" rel="noopener">Apple Human Interface Guidelines</a>: the design guidance behind the look and feel.</li>
+    <li><a href="https://www.w3.org/TR/WCAG22/" rel="noopener">Web Content Accessibility Guidelines (WCAG) 2.2</a>: the accessibility standard this app follows.</li>
+  </ul>
+
+  <h2 id="source">Source code and project guides</h2>
+  <ul>
+    <li><a href="https://github.com/elisathRS/ColorPaletteExtractor_CVFinal" rel="noopener">GitHub repository</a>: all the code.</li>
+    <li><a href="https://github.com/elisathRS/ColorPaletteExtractor_CVFinal/blob/main/docs/00-architecture.md" rel="noopener">Architecture guide</a> (00-architecture.md)</li>
+    <li><a href="https://github.com/elisathRS/ColorPaletteExtractor_CVFinal/blob/main/docs/01-opencvjs-api-and-loading.md" rel="noopener">OpenCV.js API and loading</a> (01-opencvjs-api-and-loading.md)</li>
+    <li><a href="https://github.com/elisathRS/ColorPaletteExtractor_CVFinal/blob/main/docs/02-webassembly-memory-and-workers.md" rel="noopener">WebAssembly memory and workers</a> (02-webassembly-memory-and-workers.md)</li>
+    <li><a href="https://github.com/elisathRS/ColorPaletteExtractor_CVFinal/blob/main/docs/03-indexeddb-storage.md" rel="noopener">IndexedDB storage</a> (03-indexeddb-storage.md)</li>
+    <li><a href="https://github.com/elisathRS/ColorPaletteExtractor_CVFinal/blob/main/docs/04-netlify-deployment.md" rel="noopener">Netlify deployment</a> (04-netlify-deployment.md)</li>
+    <li><a href="https://github.com/elisathRS/ColorPaletteExtractor_CVFinal/blob/main/docs/05-troubleshooting-hangs-devtools.md" rel="noopener">Troubleshooting hangs with DevTools</a> (05-troubleshooting-hangs-devtools.md)</li>
+    <li><a href="https://github.com/elisathRS/ColorPaletteExtractor_CVFinal/blob/main/docs/ux-spec.md" rel="noopener">UX spec</a> (ux-spec.md)</li>
+  </ul>
+</main>
+</body>
+</html>

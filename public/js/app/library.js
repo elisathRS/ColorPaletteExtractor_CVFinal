@@ -31,7 +31,9 @@ function urlFor(id, blob) {
 
 /** Load the first page (or the next one with append). Never leaves the view waiting: 10 s -> error state. */
 export async function loadLibrary({ append = false } = {}) {
-  if (store.get().db.status !== 'ready') { setLib({ status: 'error', items: [], total: 0 }); return; }
+  const dbStatus = store.get().db.status;
+  if (dbStatus === 'opening') return;                                     // initDb() loads the list as soon as the library opens
+  if (dbStatus !== 'ready') { setLib({ status: 'error', items: [], total: 0 }); return; }
   const cur = lib();
   if (!append) setLib({ status: 'loading' });
   try {

@@ -20,3 +20,6 @@ export async function dbCall(fn, ms, code = 'DB_TIMEOUT') {
     throw e;
   }
 }
+
+/** True while the Reset dialog deletes the database, so its own 'blocked' event doesn't raise the "update" banner. */
+export const flags = { resetting: false };
