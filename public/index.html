@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Color Palette Extractor</title>
+  <meta name="description" content="Find the main colors in a photo. Everything runs in your browser; photos never leave your device.">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/css/app.css">
+  <script type="module" src="/js/main.js"></script>
+</head>
+<body>
+<a id="skip-link" class="skip-link" href="#main">Skip to content</a>
+<div id="app">
+  <header id="toolbar" class="toolbar glass">
+    <span class="toolbar__title">Color Palette Extractor</span>
+    <nav aria-label="Main" class="toolbar__tabs">
+      <a id="nav-extract" class="toolbar__tab" href="#/extract">Extract</a>
+      <a id="nav-library" class="toolbar__tab" href="#/library">Library</a>
+    </nav>
+    <div class="toolbar__actions">
+      <button id="btn-settings" class="btn btn--icon" type="button" aria-label="Settings" aria-haspopup="dialog">
+        <svg class="btn__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg>
+      </button>
+      <button id="btn-repair" class="btn btn--icon" type="button" aria-label="Repair" aria-haspopup="dialog">
+        <svg class="btn__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14.7 6.3a4 4 0 0 0-5 5L4 17l3 3 5.7-5.7a4 4 0 0 0 5-5l-2.5 2.5-2.2-.5-.5-2.2z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div id="banner-region" role="region" aria-label="App status" class="app-main">
+    <div id="banner-engine" hidden></div>
+    <div id="banner-db" hidden></div>
+  </div>
+
+  <main id="main" class="app-main">
+    <!-- Start -->
+    <section id="view-start" class="view" aria-labelledby="start-title" hidden>
+      <div class="view__header">
+        <div>
+          <h1 id="start-title" tabindex="-1">Find the colors in a photo</h1>
+          <p class="view__subtitle">Choose a photo and see its main colors as HEX and RGB.</p>
+        </div>
+      </div>
+      <div id="drop-zone" class="drop-zone">
+        <p class="drop-zone__title">Choose a photo to extract its colors</p>
+        <p class="drop-zone__hint">Drop a photo here, or paste one. JPEG, PNG or WebP, up to 30 MB.</p>
+        <div class="btn-row">
+          <button id="btn-choose-photo" class="btn btn--primary" type="button">Choose photo</button>
+          <button id="btn-use-camera" class="btn btn--secondary" type="button" aria-describedby="camera-purpose">Use camera</button>
+        </div>
+        <p id="camera-purpose" class="drop-zone__hint">The camera takes one photo to find its colors. It never leaves this device.</p>
+        <input id="file-input" class="visually-hidden" type="file" accept="image/*" tabindex="-1" aria-label="Choose a photo">
+      </div>
+      <div id="start-message" hidden></div>
+    </section>
+
+    <!-- Camera -->
+    <section id="view-camera" class="view" aria-labelledby="camera-title" hidden>
+      <div class="view__header"><h1 id="camera-title" tabindex="-1">Camera</h1></div>
+      <div id="camera-message" hidden></div>
+      <div id="camera-stage" class="webcam" hidden>
+        <video id="camera-preview" class="webcam__video" autoplay playsinline muted></video>
+        <button id="btn-capture" class="btn btn--primary glass webcam__capture" type="button" aria-label="Take photo">Take photo</button>
+      </div>
+      <div class="btn-row"><button id="btn-camera-cancel" class="btn btn--secondary" type="button">Cancel</button></div>
+    </section>
+
+    <!-- Result (unsaved) and saved palette -->
+    <section id="view-result" class="view" aria-labelledby="result-title" data-mode="unsaved" data-state="idle" hidden>
+      <div class="view__header">
+        <h1 id="result-title" tabindex="-1">Your palette</h1>
+        <div id="result-saved-actions" class="btn-row" hidden>
+          <button id="btn-result-favorite" class="btn btn--secondary btn--sm" type="button" aria-pressed="false">Favorite</button>
+          <button id="btn-result-rename" class="btn btn--secondary btn--sm" type="button">Rename</button>
+          <button id="btn-result-delete" class="btn btn--destructive btn--sm" type="button">Delete</button>
+        </div>
+      </div>
+      <figure id="result-figure" class="photo-preview">
+        <img id="result-photo" class="photo-preview__img" alt="Your photo" hidden>
+        <div id="result-placeholder" hidden></div>
+      </figure>
+      <div id="result-status"></div>
+      <ul id="palette-list" class="palette" aria-label="Palette"></ul>
+      <p id="palette-note" class="view__subtitle" hidden></p>
+      <span id="copy-hint" class="visually-hidden">Copies the HEX code</span>
+      <div id="result-tools" class="btn-row">
+        <button id="btn-copy-all" class="btn btn--secondary" type="button" disabled>Copy all</button>
+      </div>
+      <div id="result-unsaved-tools" class="view">
+        <div class="field">
+          <label class="field__label" for="stepper-k">Colors <span id="stepper-k-value" class="field__value"></span></label>
+          <div class="btn-row">
+            <input id="stepper-k" class="range" type="range" min="2" max="12" step="1" value="6">
+            <button id="btn-update" class="btn btn--secondary" type="button" disabled>Update palette</button>
+          </div>
+        </div>
+        <div id="field-name" class="field">
+          <label class="field__label" for="input-name">Name</label>
+          <input id="input-name" class="input" type="text" maxlength="60" autocomplete="off" disabled>
+        </div>
+        <div class="btn-row">
+          <button id="btn-save" class="btn btn--primary" type="button" aria-disabled="true" aria-describedby="save-message">Save to library</button>
+        </div>
+        <div id="save-message" hidden></div>
+      </div>
+      <div class="btn-row">
+        <button id="btn-new-photo" class="btn btn--secondary" type="button">Choose another photo</button>
+      </div>
+    </section>
+
+    <!-- Library -->
+    <section id="view-library" class="view" aria-labelledby="library-title" hidden>
+      <div class="view__header">
+        <div>
+          <h1 id="library-title" tabindex="-1">Library</h1>
+          <p id="library-note" class="view__subtitle">Your library lives only in this browser on this device. Clearing site data or using a private window removes it. Export a backup now and then.</p>
+        </div>
+        <p id="library-count" class="view__subtitle"></p>
+      </div>
+      <div id="library-controls" class="btn-row" hidden>
+        <button id="filter-favorites" class="btn btn--secondary" type="button" aria-pressed="false">Favorites only</button>
+        <button id="btn-export" class="btn btn--secondary" type="button" aria-disabled="false" aria-describedby="export-hint">Export</button>
+        <button id="btn-import" class="btn btn--secondary" type="button">Import</button>
+        <input id="input-import" class="visually-hidden" type="file" accept=".json,application/json" tabindex="-1" aria-label="Choose a backup file to import">
+        <span id="export-hint" class="view__subtitle"></span>
+      </div>
+      <div id="library-message" hidden></div>
+      <div id="library-loading" class="progress" hidden><span class="spinner" aria-hidden="true"></span><span class="progress__label">Loading library…</span></div>
+      <div id="library-empty" class="empty-state" hidden>
+        <p class="empty-state__title">Choose a photo to extract its colors</p>
+        <p class="empty-state__text">Palettes you save appear here. Your library lives only in this browser on this device.</p>
+        <div class="btn-row">
+          <button id="btn-empty-choose" class="btn btn--primary" type="button">Choose photo</button>
+          <button id="btn-empty-camera" class="btn btn--secondary" type="button">Use camera</button>
+        </div>
+      </div>
+      <p id="library-filter-empty" class="view__subtitle" hidden>No favorites yet.</p>
+      <ul id="library-grid" class="library-grid" aria-label="Library"></ul>
+      <div class="btn-row"><button id="btn-library-more" class="btn btn--secondary" type="button" hidden>Show more</button></div>
+    </section>
+  </main>
+
+  <footer id="footer" class="app-main">
+    <p class="view__subtitle">Photos and palettes stay on this device. <a href="/how-it-works.html">How it works</a> · <a href="/resources.html">Resources</a></p>
+  </footer>
+</div>
+
+<div id="toast-region" class="toast-region"></div>
+<div id="status" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></div>
+<div id="status-urgent" class="visually-hidden" role="alert"></div>
+
+<!-- Settings -->
+<dialog id="sheet-settings" class="sheet glass" aria-labelledby="settings-title">
+  <div class="sheet__inner">
+    <div class="sheet__header"><h2 id="settings-title" class="sheet__title">Settings</h2></div>
+    <div class="sheet__section">
+      <div class="field">
+        <label class="field__label" for="set-k">Number of colors <span id="set-k-value" class="field__value"></span></label>
+        <input id="set-k" class="range" type="range" min="2" max="12" step="1" aria-describedby="set-k-hint">
+        <p id="set-k-hint" class="field__hint"></p>
+      </div>
+      <div class="field">
+        <label class="field__label" for="set-space">Color matching</label>
+        <select id="set-space" class="select" aria-describedby="set-space-hint">
+          <option value="lab">Natural (recommended)</option>
+          <option value="rgb">Simple</option>
+        </select>
+        <p id="set-space-hint" class="field__hint"></p>
+      </div>
+      <div class="field">
+        <label class="field__label" for="set-size">Photo size</label>
+        <select id="set-size" class="select" aria-describedby="set-size-hint"></select>
+        <p id="set-size-hint" class="field__hint"></p>
+      </div>
+      <div class="field">
+        <label class="field__label" for="set-accuracy">Accuracy</label>
+        <select id="set-accuracy" class="select" aria-describedby="set-accuracy-hint"></select>
+        <p id="set-accuracy-hint" class="field__hint"></p>
+      </div>
+    </div>
+    <p id="settings-message" class="sheet__note" hidden></p>
+    <p class="sheet__note">Changes apply to the next photo.</p>
+    <div class="sheet__footer">
+      <button id="btn-settings-reset" class="btn btn--secondary" type="button">Reset to defaults</button>
+      <button id="btn-settings-done" class="btn btn--primary" type="button">Done</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- Repair -->
+<dialog id="sheet-repair" class="sheet glass" aria-labelledby="repair-title">
+  <div class="sheet__inner">
+    <div class="sheet__header">
+      <h2 id="repair-title" class="sheet__title">Repair</h2>
+      <button id="btn-repair-close" class="btn btn--plain" type="button" aria-label="Close">Close</button>
+    </div>
+    <p id="repair-intro" class="sheet__note">Something not working? Try these steps in order.</p>
+
+    <section id="repair-engine" class="sheet__section" aria-labelledby="repair-engine-title">
+      <h3 id="repair-engine-title">Color engine</h3>
+      <p id="repair-engine-status"></p>
+      <p id="repair-engine-memory"></p>
+      <div class="btn-row"><button id="btn-restart-engine" class="btn btn--secondary" type="button">Restart engine</button></div>
+      <p class="sheet__note">Fixes a stuck or slow color engine. Your saved palettes are not touched.</p>
+    </section>
+
+    <section id="repair-library" class="sheet__section" aria-labelledby="repair-library-title">
+      <h3 id="repair-library-title">Library</h3>
+      <p id="repair-library-count"></p>
+      <div class="btn-row"><button id="btn-repair-export" class="btn btn--secondary" type="button">Export library</button></div>
+      <p id="repair-export-message" class="sheet__note" hidden></p>
+      <p class="sheet__note">Makes a backup file you can import later.</p>
+    </section>
+
+    <section id="repair-storage" class="sheet__section" aria-labelledby="repair-storage-title">
+      <h3 id="repair-storage-title">Storage</h3>
+      <p id="repair-storage-used"></p>
+      <p id="repair-storage-persist"></p>
+      <p class="sheet__note">Your library lives only in this browser on this device. Clearing site data or using a private window removes it.</p>
+    </section>
+
+    <section id="repair-reset" class="sheet__section" aria-labelledby="repair-reset-title">
+      <h3 id="repair-reset-title">Reset library</h3>
+      <div class="btn-row"><button id="btn-open-reset" class="btn btn--destructive" type="button">Reset library…</button></div>
+      <p class="sheet__note">Deletes every saved palette in this browser.</p>
+    </section>
+
+    <details id="repair-details" class="sheet__section">
+      <summary>Technical details</summary>
+      <dl id="repair-details-list"></dl>
+      <div class="btn-row"><button id="btn-copy-details" class="btn btn--secondary btn--sm" type="button">Copy details</button></div>
+    </details>
+
+    <details id="repair-help" class="sheet__section">
+      <summary>Need more help?</summary>
+      <div id="repair-help-body"></div>
+    </details>
+  </div>
+</dialog>
+
+<!-- Rename -->
+<dialog id="dialog-rename" class="sheet glass" aria-labelledby="rename-title">
+  <form id="form-rename" class="sheet__inner" novalidate>
+    <div class="sheet__header"><h2 id="rename-title" class="sheet__title">Rename palette</h2></div>
+    <div class="field">
+      <label class="field__label" for="input-rename">Name</label>
+      <input id="input-rename" class="input" type="text" maxlength="60" autocomplete="off" aria-describedby="rename-error">
+      <p id="rename-error" class="field__hint" hidden></p>
+    </div>
+    <div class="sheet__footer">
+      <button id="btn-rename-cancel" class="btn btn--secondary" type="button">Cancel</button>
+      <button id="btn-rename-save" class="btn btn--primary" type="submit">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Reset library (two steps) -->
+<dialog id="dialog-reset" class="sheet glass" aria-labelledby="reset-title" data-step="1">
+  <div class="sheet__inner">
+    <div class="sheet__header"><h2 id="reset-title" class="sheet__title"></h2></div>
+    <p id="reset-body"></p>
+    <p id="reset-message" class="sheet__note" hidden></p>
+    <div class="sheet__footer">
+      <button id="btn-reset-export" class="btn btn--secondary" type="button">Export first</button>
+      <button id="btn-reset-continue" class="btn btn--secondary" type="button">Continue</button>
+      <button id="btn-reset-cancel" class="btn btn--secondary" type="button">Cancel</button>
+      <button id="btn-reset-confirm" class="btn btn--destructive btn--filled" type="button">Delete all palettes</button>
+    </div>
+  </div>
+</dialog>
+</body>
+</html>
