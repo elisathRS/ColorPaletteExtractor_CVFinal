@@ -246,6 +246,11 @@ Error codes: `NOT_READY` (job before `cv-ready`), `BAD_INPUT` (size mismatch, em
 | `extract` → `result`/`error` | 20 s (scale with `maxSide`) | `terminate()`, reject all pending, respawn, toast "Extraction took too long – try a smaller size or fewer colors" |
 | `ping` → `pong` | 2 s | Same as above |
 
+Client-side error codes (raised by `CvClient` only, **not** on the wire, so no version bump): `TIMEOUT` (watchdog),
+`LOAD_TIMEOUT` (no `cv-ready` in 30 s), `LOAD_FAILED` (`cv-error`), `WORKER_CRASHED` (worker `error` event or script 404),
+`RESTARTED` (pending when `restart()` was called), `DISPOSED`. They are listed in `PROTOCOL.CLIENT_ERR` in both `protocol.js` files.
+The worker answers `ping` even before `cv-ready`. Timers start when a request is sent (one request on the wire at a time).
+
 ## 6. Cross-cutting rules (summary of 01–05)
 
 - **OpenCV readiness**: `self.Module = { onRuntimeInitialized }` before `importScripts`. Never `await`, `return` or `resolve` `cv` (01 §3.3).

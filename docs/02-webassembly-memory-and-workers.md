@@ -127,41 +127,33 @@ file input / webcam frame                     self.Module = { onRuntimeInitializ
 render swatches, save to IndexedDB               on exception: postMessage({type:'error', id, message})
 ```
 
-Main-thread controller with a watchdog:
+Implementation (Forge, wave 1): `public/cv.worker.js`, `public/js/compute/cv-client.js`, and the constants in
+`public/js/compute/protocol.js` / `public/worker/protocol.js` (byte-identical literal between `BEGIN/END PROTOCOL`).
 
-```js
-class CvClient {
-  constructor(url = '/cv.worker.js') { this.url = url; this.pending = new Map(); this.spawn(); }
-  spawn() {
-    this.ready = new Promise((resolve, reject) => {
-      this.w = new Worker(this.url);                         // classic worker
-      const t = setTimeout(() => reject(new Error('OpenCV load timeout')), 30000);
-      this.w.onmessage = ({ data }) => {
-        if (data.type === 'cv-ready') { clearTimeout(t); resolve(); return; }   // resolve() with NO value
-        if (data.type === 'cv-error') { clearTimeout(t); reject(new Error(data.message)); return; }
-        const p = this.pending.get(data.id); if (!p) return;
-        this.pending.delete(data.id); clearTimeout(p.timer);
-        data.type === 'result' ? p.resolve(data) : p.reject(new Error(data.message));
-      };
-      this.w.onerror = (e) => { clearTimeout(t); reject(new Error(e.message)); this.failAll(e.message); };
-    });
-  }
-  async extract(imageData, k, opts, timeoutMs = 20000) {
-    await this.ready;
-    const id = crypto.randomUUID();
-    return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {                       // watchdog: worker stuck → kill & respawn
-        this.pending.delete(id); this.w.terminate(); this.failAll('restarted'); this.spawn();
-        reject(new Error('Palette extraction timed out'));
-      }, timeoutMs);
-      this.pending.set(id, { resolve, reject, timer });
-      const { width, height, data } = imageData;
-      this.w.postMessage({ type: 'extract', id, width, height, buffer: data.buffer, k, opts }, [data.buffer]);
-    });
-  }
-  failAll(msg) { for (const [id, p] of this.pending) { clearTimeout(p.timer); p.reject(new Error(msg)); } this.pending.clear(); }
-}
-```
+**Worker (`cv.worker.js`)**
+- Sets `self.Module = { onRuntimeInitialized, onAbort }` **before** `importScripts(opencv.js, worker/protocol.js,
+  worker/color-convert.js, worker/extract-palette.js)`. `cv-ready` is posted only when the runtime is initialized **and** all
+  scripts have loaded **and** `cv.Mat`/`cv.kmeans` exist, `TermCriteria_EPS`/`_MAX_ITER` are non-zero and `self.extractPalette` exists.
+  Otherwise it posts `cv-error`. An `importScripts` failure, an init-time `abort()` and an unhandled rejection before ready all become `cv-error`.
+- Validates the envelope (`v`, `type`, `id`) → `PROTOCOL`. Answers `ping` even before ready (liveness). Before ready, `extract`/`info` → `NOT_READY`.
+- Handlers are synchronous, so jobs are strictly one at a time. Progress: `received` (worker), `preprocessed`/`clustering` (pipeline), `done`.
+- Copies `colors` into plain arrays before posting (no heap views). OOM (`.code === 'OOM'`, `abort(`, "Cannot enlarge memory", `bad_alloc`…)
+  marks the runtime dead; every later job gets `OOM` until the client respawns it.
+- `heapBytes` = `cv.HEAP8.length` (exposed on the Module in 4.13.0).
+
+**Client (`CvClient`)**
+- One request on the wire at a time (FIFO). A request's timer starts when it is **sent**, so a `ping` queued behind a long
+  extraction can't kill a healthy worker. Queued requests are bounded by the ready timeout or the in-flight watchdog.
+- Watchdog/crash/OOM after ready → `terminate()`, reject in-flight **and queued** requests with the cause code, respawn
+  (status `restarting`). At most 3 automatic respawns per 60 s, then status `error` until `restart()`.
+- Load failure (`LOAD_TIMEOUT`, `LOAD_FAILED`, `WORKER_CRASHED` before ready) → status `error`, **no automatic respawn**
+  (no loop on a 404 or CSP block). The UI offers Retry = `restart()`.
+- Replies from a terminated worker or with a non-pending `id` are dropped.
+
+**Measured** (Chromium via Playwright, local server applying `public/_headers`, so the worker ran under its CSP; dev container, not a
+laptop): `cv-ready` loadMs 450–570; 200×150 k=6 attempts=3 median 74 ms, max 211 ms; real photo 200×133 k=6: 38–52 ms;
+`heapBytes` 134,217,728 at runs 1, 11, 21, 31, 41, 50 (flat); zero main-thread long tasks during 50 extractions; hung job → `TIMEOUT` at
+1,501 ms with a 1,500 ms timeout → respawn → next job OK.
 
 Guidelines:
 - **One long-lived worker.** OpenCV init costs a lot (8 MB wasm), so keep it warm. Only
