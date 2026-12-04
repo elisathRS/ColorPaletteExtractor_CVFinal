@@ -322,7 +322,7 @@ RGB→Lab→RGB round trip is off by up to **6** per channel on saturated colors
 so compactness is in ΔE76² units, the same metric as the color-science near-duplicate rule. `lab8ToRgb` keeps the contract's 8-bit-scaled
 signature but converts through `CV_32FC3` → `COLOR_Lab2RGB`. On integer input it matches OpenCV's 8U `Lab2RGB` within ±1, and fractional input is not rounded twice.
 
-**Verified by running (Node 22, official 4.13.0 build, `tests/unit/extract-palette.node.test.cjs`, 46 checks):**
+**Verified by running (Node 22, official 4.13.0 build, `tests/unit/extract-palette.node.test.cjs`, 42 checks):**
 - OpenCV C++ exceptions arrive as a **number** (a pointer). `cv.exceptionFromPtr(n).msg` gives `"OpenCV(4.13.0) …: error: (-15:Bad number of channels) …"`.
   These are mapped to `KMEANS_FAILED`. `WebAssembly.RuntimeError` and messages matching `Cannot enlarge memory|Aborted(|bad_alloc|Insufficient memory`
   are mapped to `OOM` (the worker must be respawned).
@@ -334,7 +334,7 @@ signature but converts through `CV_32FC3` → `COLOR_Lab2RGB`. On integer input 
   An 800×600 input is downscaled to 400×300 (`sampled = 120000`).
 - Leak test: 50 runs on 400×300, alternating lab/rgb, plus failure paths. `HEAPU8.length` stays at 134,217,728. A probe `Mat` allocated before and
   after the runs lands at the **same address**. One leaked 200×150 Mat moves that address, so this check catches leaks far smaller than a heap growth step.
-- Timing (Node, this container): 200×150, lab, k=6, attempts=3, median **37 ms**. 400×300, median **96 ms**.
+- Timing (Node, this container, varies run to run): 200×150, lab, k=6, attempts=3, median **22–37 ms**. 400×300, median **96–158 ms**. Browser numbers are Vera's to measure.
 
 **Known behavior (not merged by design):** when an image has fewer distinct colors than `k`, k-means++ can return identical centers that
 each hold part of the pixels. The verified case is 2 colors with k=6, which gives 6 swatches with only 2 distinct HEX values. The color-science rule says to show
