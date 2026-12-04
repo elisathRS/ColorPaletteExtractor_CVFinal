@@ -1,6 +1,4 @@
 // Storage quota + persistence helpers. requestPersist() must be called from the page (not a worker).
-import { setSettings, SETTINGS_DEFAULTS } from './settings-repo.js';
-void SETTINGS_DEFAULTS;
 
 /** {usage, quota, percent} in bytes, or null when unsupported. Values are approximate. */
 export async function estimate() {

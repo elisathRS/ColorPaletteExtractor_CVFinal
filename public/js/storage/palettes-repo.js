@@ -109,17 +109,16 @@ export function setFavorite(id, value) {
 export function deletePalette(id) {
   return runTx(['palettes', 'thumbnails', 'history'], 'readwrite', (tx, out) => {
     const p = tx.objectStore('palettes'), t = tx.objectStore('thumbnails');
-    const gp = p.get(id), gt = t.get(id);
-    gt.onsuccess = () => { out.thumb = gt.result?.blob ?? null; };
+    const gp = p.get(id);
     gp.onsuccess = () => {
       if (!gp.result) { out.value = null; return; }
-      out.value = { palette: gp.result, thumbnail: null };
-      p.delete(id); t.delete(id);
-      addHistoryInTx(tx, 'delete', id);
+      const gt = t.get(id);                                        // requests made from a callback keep the tx alive
+      gt.onsuccess = () => {
+        out.value = { palette: gp.result, thumbnail: gt.result?.blob ?? null };
+        p.delete(id); t.delete(id);
+        addHistoryInTx(tx, 'delete', id);
+      };
     };
-    // thumbnail read finishes before the palette read callback (requests complete in order)
-    const origComplete = tx.oncomplete;
-    tx.oncomplete = (e) => { if (out.value) out.value.thumbnail = out.thumb ?? null; origComplete(e); };
   });
 }
 
