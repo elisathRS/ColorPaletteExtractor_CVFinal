@@ -4,6 +4,8 @@ Owner: Wren (UX). Readers: Loom builds from this file, Sable styles it, Vera tes
 Sources: `docs/00-architecture.md` §4, §5.5, §7 · `docs/05-troubleshooting-hangs-devtools.md` §2, §3 · `knowledge/ux-designer-apple-hig/` (HIG notes and
 `examples/01-state-inventory/states.json`, `examples/02-delete-with-undo`). Frozen interfaces (protocol, DB schema, token names, color object) are not
 changed here.
+**Classes:** this spec names elements by id and `data-` attribute only. CSS class names (`.library-tile`, `.swatch__chip`, `.swatch__copy-rgb` and so on) belong to
+Sable: use the id→class crosswalk in `docs/ui-spec.md`.
 
 Design stance: picture the worst moment first (camera denied, disk full, a slow phone, a second tab open), then design the happy path on top of it.
 One primary action per screen. Defaults that work (k = 6, Lab, 200 px, 3 attempts). Advanced options live in the Settings sheet.
@@ -46,9 +48,12 @@ the Back button (`#/extract`, `#/library`, `#/palette/<id>`, `#/camera`). No ser
 ### 2.1 Navigation model
 - **Top toolbar** (`#toolbar`, glass, sticky, `<header>` containing `<nav aria-label="Main">`):
   - Tabs: `#nav-extract` ("Extract") and `#nav-library` ("Library"). They are links/buttons with `aria-current="page"` on the active one. Not an
-    ARIA `tablist` (the content is separate views, not panels in one widget).
+    ARIA `tablist` (the content is separate views, not panels in one widget). Current item: `#view-start`, `#view-camera` and unsaved `#view-result` →
+    Extract. `#view-library` and `#/palette/<id>` (saved mode) → Library.
   - `#btn-settings` ("Settings", opens `#sheet-settings`), `#btn-repair` ("Repair", opens `#sheet-repair`). Both are always reachable, including while
     the engine or the library is broken.
+  - Labels: icon + text at 601 px and wider; icon-only below 601 px, with the same accessible name (`aria-label`) and a 44 × 44 px target.
+  - The toolbar stays visible in the camera view too (Cancel and Esc are not the only way out).
 - **Footer** (`#footer`): privacy line, links to `how-it-works.html` ("How it works") and `resources.html` ("Resources").
 - **Camera** is a full-screen view, not a sheet (HIG: sheets are for simple tasks).
 - **Sheets** are `<dialog>`: Settings and Repair. Small confirmations (rename, reset) are `<dialog>` alerts.
