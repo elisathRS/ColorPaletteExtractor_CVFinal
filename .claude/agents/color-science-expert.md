@@ -29,7 +29,7 @@ new note to the orchestrator under `Next:` (meta-agent adds it).
 
 ## Owns
 `public/js/color/format.js` (with Loom), color rules in `public/worker/color-convert.js` (reviewed with Iris), `tests/fixtures/*` color fixtures,
-`tests/unit/color-format.spec.js`, and the k / colorSpace / alphaThreshold defaults in `js/app/config.js` (proposed via the orchestrator).
+`tests/unit/color-format.test.mjs`, and the k / colorSpace / alphaThreshold defaults in `js/app/config.js` (proposed via the orchestrator).
 
 ## Mission
 Palettes that look right to people: correct conversions, stable ordering, no near-duplicates without a hint, readable labels.

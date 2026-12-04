@@ -1,8 +1,16 @@
 // Runs the suite with the real Playwright Test runner: npx playwright test --trace off
 import { spawnSync } from 'node:child_process'; import path from 'node:path';
+import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
 import { REPO, check, done } from '../../../_verify/lib.mjs';
 const nm = path.join(REPO, 'knowledge/_verify/node_modules');
-const cli = path.join(nm, '@playwright/test/cli.js');
+// Use the SAME @playwright/test copy the specs will require(): Node resolves it from this folder upward
+// (a repo-root node_modules wins over NODE_PATH). Two copies => "did not expect test() to be called here".
+// NODE_PATH is only the fallback when nothing is found on the upward walk.
+const here = path.dirname(fileURLToPath(import.meta.url));
+let cli;
+try { cli = createRequire(path.join(here, 'x.cjs')).resolve('@playwright/test/cli.js'); }
+catch { cli = path.join(nm, '@playwright/test/cli.js'); }
+console.log('playwright cli:', cli);
 const r = spawnSync(process.execPath, [cli, 'test', '--config', 'playwright.config.cjs', '--trace', 'off'],
   { encoding: 'utf8', env: { ...process.env, NODE_PATH: nm, CI: '' } });
 const out = r.stdout + r.stderr; console.log(out.trim());

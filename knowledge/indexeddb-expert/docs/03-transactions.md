@@ -13,7 +13,8 @@
   transaction will become inactive. **The only way to keep the transaction active is to make a request on it.** … As long as there are pending
   requests the transaction remains active." Using it after that throws **`TransactionInactiveError`** ("TRANSACTION_INACTIVE_ERR").
   Verified in Chromium: if the transaction has already **committed** (nothing was pending), the call throws **`InvalidStateError`**
-  "The transaction has finished" instead. Treat both as the same bug.
+  "The transaction has finished" instead. Which one you get is timing-dependent (the same Blob-await bug was seen to throw either), so never
+  match on one error name. Treat both as the same bug.
 - `complete` fires when all requests succeeded and the data is committed. `abort` fires when the transaction is rolled back (an `error` that
   isn't `preventDefault()`ed, an explicit `tx.abort()`, or `QuotaExceededError`).
 - Durability: `"strict"` = commit reported only after writing to persistent storage (recommended for data that can't be recomputed);
