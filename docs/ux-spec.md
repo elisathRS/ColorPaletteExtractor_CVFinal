@@ -203,7 +203,7 @@ If the photo has fewer distinct colors than the number requested, show the color
 |---|---|---|---|---|---|---|---|
 | `export-empty` | idle | Library has no palettes | Export is `aria-disabled` with a hint | T: Nothing to export yet. | Save a palette first | – | – |
 | `exporting` | waiting | Export tapped | Button shows "Exporting…" | T: Exporting… | – | 15 s → `export-error` | Exporting |
-| `export-done` | success | File handed to the browser's download | Toast, 6 s; inline in the Repair sheet or Reset dialog when started from there (3.10) | T: Library exported · B: Saved as palettes-2026-12-04.json. Small preview pictures aren’t included. | – | – | Library exported, 12 palettes |
+| `export-done` | success | File handed to the browser's download | Toast, 6 s; inline in the Repair sheet or Reset dialog when started from there (3.10) | T: Library exported · B: Saved as palette-library-2026-12-04.json. Small preview pictures aren’t included. | – | – | Library exported, 12 palettes |
 | `export-error` | error | Export throws or 15 s | Inline under the buttons | T: Couldn’t export the library. Try again. · Btn: Try again, Open Repair | Try again | – | Couldn’t export the library |
 | `importing` | waiting | A file was chosen | Button shows "Importing…" | T: Importing… | – | 15 s → `import-failed` | Importing |
 | `import-done` | success | Import written | Toast 6 s. New tiles appear. Focus stays on Import | T: Imported 12 palettes (add "· 3 were already in your library" when some matched by id) | – | – | Imported 12 palettes |
@@ -431,7 +431,7 @@ Plain words first. Technical names appear in parentheses after the plain explana
 3. **How colors are found (k-means).** Imagine sorting every pixel into piles of similar color, then picking one color to stand for each pile. K-means
    does that sorting. You choose how many piles (the "number of colors"). Results can differ a little each run because the first guess is random; "Accuracy"
    makes it try several times and keep the best. The photo is shrunk first (default 200 px on the long side) so it is fast.
-4. **Why "Natural" color matching (Lab).** Plain RGB distance does not match how we see color. Lab is a color space where distance is closer to what
+4. **Why "Natural" color matching (Lab).** Plain RGB distance does not match how people see color. Lab is a color space where distance is closer to what
    people see, so palettes look more natural. (Optional one-sentence note: "Simple" uses RGB.)
 5. **OpenCV.js and WebAssembly.** OpenCV is a well-known computer vision library. OpenCV.js 4.13.0 is that library compiled to WebAssembly, a compact
    program format browsers run at near-native speed. That is how a web page can do this work without a server. The first start downloads about 11 MB; after
