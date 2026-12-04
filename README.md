@@ -148,7 +148,7 @@ This project was built by a team of Claude Code agents, coordinated by the orche
 | `frontend-engineer` | Loom | sonnet | `index.html`, `how-it-works.html`, `resources.html`, `js/main.js`, `js/app/*`, `js/image/*`, `js/ui/*`; later the Reset app data button and the course-guide link | Wren, Sable |
 | `qa-test-engineer` | Vera | sonnet | Playwright and unit tests (k-means fixture, persistence, two-tab upgrade, leak, protocol parity, a11y, Reset app data), test server, samples | Forge |
 | `netlify-deploy-engineer` | Harbor | haiku | Vendored OpenCV.js 4.13.0, `netlify.toml`, `public/_headers`, this README | Forge, Vera |
-| `meta-agent` | Quill | sonnet | Maintains the agent and skill files; not launched during this build (its follow-ups are listed in log row 99) | – |
+| `meta-agent` | Quill | sonnet | Audited all 11 agents and 23 skills after release (clear descriptions, right tools, `claude plugin validate` passes) and fixed stale test paths (log rows 114–122) | Vera |
 
 ### Where work was handed over
 
@@ -157,7 +157,7 @@ This project was built by a team of Claude Code agents, coordinated by the orche
 3. **App:** Atlas passed the accepted specs, CSS, engine and storage to Loom (row 32). Wren and Sable reviewed Loom's app in two rounds.
 4. **Tests:** Vera built the full end-to-end suite on the assembled app. Forge reviewed it, found blind tests, and Vera rebuilt them (rows 79–85).
 5. **Release:** Atlas ran the local proof with `npx http-server public -p 8080` and pushed to `main` (rows 98–99).
-6. **After release:** at the owner's request, Wren (copy) → Loom (button) → Vera (tests) added **Reset app data** (rows 100–109), and Loom added the course guide link to Resources (rows 110–112).
+6. **After release:** at the owner's request, Wren (copy) → Loom (button) → Vera (tests) added **Reset app data** (rows 100–109), and Loom added the course guide link to Resources (rows 110–112). Quill audited the team; Vera reviewed it, and Vera and Ledger fixed two knowledge examples (rows 114–122).
 
 **Results:** 28/28 unit tests and 84/84 browser tests pass. The final reviews were APPROVE or APPROVE WITH NITS, and every nit was fixed before Atlas accepted the work.
 
