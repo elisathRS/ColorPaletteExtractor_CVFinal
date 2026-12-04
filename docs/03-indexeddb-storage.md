@@ -223,6 +223,26 @@ Application panel → IndexedDB → `palette-extractor` (shows origin and versio
 entries. The view does **not** live-update, so click **Refresh**. Details and the delete/clear steps are in
 [05-troubleshooting-hangs-devtools.md](05-troubleshooting-hangs-devtools.md).
 
+## 7. Implementation (`public/js/storage/`)
+
+Barrel `index.js` re-exports everything. Plain objects and Promises only. Failures reject with `StorageError` (`.code`):
+`QUOTA`, `BLOCKED`, `VERSION`, `OPEN_TIMEOUT`, `UNAVAILABLE`, `INVALID`, `ABORT`, `UNKNOWN`.
+
+- `db.js`: `openDB({version,timeoutMs})` (10 s timeout; fall-through `upgrade()`), shared `getDB()`, `closeDB()`, `deleteDatabase()`,
+  `runTx(stores, mode, work)` (resolves on `complete`, a synchronous throw aborts the tx), `onDbEvent(cb)` with events
+  `blocked`, `versionchange`, `closed`, `error`. After `versionchange` the connection is closed and every later call rejects `VERSION` until reload.
+- `palettes-repo.js`: `savePalette`, `getPalette`, `getThumbnail`, `listPalettes`, `countPalettes`, `renamePalette`, `setFavorite`, `deletePalette`, `restorePalette`.
+  Save fills `id`, `schema:1`, `favorite:0`, `tags:[]`, timestamps, validates `name` and `colors[{rgb,hex,share}]`.
+- `settings-repo.js`: `SETTINGS_DEFAULTS` (one const), `getSettings`, `getSetting`, `setSettings`, `setSetting`.
+- `history-repo.js`: `addHistory`, `listHistory`, `trimHistory`, `countHistory`; `HISTORY_MAX = 500`. The save transaction trims inside itself.
+  History types used: `save`, `rename`, `delete`, `restore`, `export`, `import` (the `type` value is free text, not part of the frozen schema).
+- `quota.js`: `estimate()`, `persisted()`, `requestPersist()` (page only; sets `persistAsked`).
+- `export-import.js`: `exportLibrary()`, `exportToBlob()`, `importLibrary(json, {mode:'merge'|'replace'})`, `resetLibrary({deleteDb, keepSettings})`.
+
+Tested in Chromium (Playwright): reload persistence, one readwrite tx per save, favorite index count, export/import round trip, two-tab bump,
+`VersionError`, blocked timeout, quota mapping via a stubbed `put` that throws `QuotaExceededError`. *Unverified:* a real quota abort via CDP
+`Storage.overrideQuotaForOrigin` (a 1-byte override still let a 3 MB Blob save; the stub covers the mapping only).
+
 ## Sources
 
 - MDN: *IndexedDB API*, *Using IndexedDB*, *IndexedDB key characteristics and basic terminology*,
