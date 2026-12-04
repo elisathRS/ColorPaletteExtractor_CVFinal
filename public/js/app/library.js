@@ -143,12 +143,12 @@ function download(blob, fileName) {
 }
 
 /** Export as JSON download. Throws on failure (caller shows its inline message). Resolves {count, fileName}. */
-export async function exportNow() {
+export async function exportNow({ quiet = false } = {}) {
   const data = await dbCall(() => exportLibrary(), TIMEOUTS.exportMs, 'EXPORT_TIMEOUT');
   const { blob, fileName } = exportToBlob(data);
   download(blob, fileName);
   const count = data.palettes.length;
-  showToast({ text: COPY.exportDone, body: COPY.exportDoneBody(fileName), ms: TIMEOUTS.toastLongMs });
+  if (!quiet) showToast({ text: COPY.exportDone, body: COPY.exportDoneBody(fileName), ms: TIMEOUTS.toastLongMs });
   announce(`${COPY.exportDone}, ${COPY.libraryCount(count)}`);
   return { count, fileName };
 }

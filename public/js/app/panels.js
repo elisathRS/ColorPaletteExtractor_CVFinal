@@ -13,6 +13,13 @@ import { announce } from '../ui/announce.js';
 import { showToast } from '../ui/toast.js';
 import { copyText } from './clipboard.js';
 
+/** One inline feedback line (data-role="feedback"): text + state, also announced. Empty text hides it. */
+function feedback(node, text, state = '') {
+  node.textContent = text || ''; node.hidden = !text;
+  if (state) node.dataset.state = state; else delete node.dataset.state;
+  if (text) announce(text, { urgent: state === 'error' });
+}
+
 // ---------------------------------------------------------------- Settings
 function fillSettings(settings) {
   const k = $('set-k');
@@ -26,8 +33,8 @@ async function applySetting(patch) {
   const next = { ...store.get().settings, ...patch };
   store.set({ settings: next });
   const msg = $('settings-message');
-  try { await dbCall(() => setSettings(patch), TIMEOUTS.saveMs, 'SAVE_TIMEOUT'); msg.hidden = true; }
-  catch { msg.textContent = COPY.settingsUnsaved; msg.hidden = false; }   // kept in memory until the page closes
+  try { await dbCall(() => setSettings(patch), TIMEOUTS.saveMs, 'SAVE_TIMEOUT'); feedback(msg, ''); }
+  catch { feedback(msg, COPY.settingsUnsaved, 'warn'); }   // kept in memory until the page closes
 }
 
 export function initSettings() {
@@ -60,13 +67,13 @@ let renameCtx = null;
 export function initRename() {
   const dlg = $('dialog-rename'), input = $('input-rename'), err = $('rename-error');
   setupDialog(dlg);
+  input.addEventListener('input', () => { input.removeAttribute('aria-invalid'); feedback(err, ''); });
   $('btn-rename-cancel').addEventListener('click', () => closeDialog(dlg));
   $('form-rename').addEventListener('submit', async (e) => {
     e.preventDefault();
     const name = input.value.trim().slice(0, LIMITS.nameMax);
     if (!name) {                                     // rename-empty: inline, focus stays in the field
-      err.textContent = COPY.renameEmpty; err.hidden = false; input.setAttribute('aria-invalid', 'true'); input.focus();
-      announce(COPY.renameEmpty); return;
+      feedback(err, COPY.renameEmpty, 'error'); input.setAttribute('aria-invalid', 'true'); input.focus(); return;
     }
     const ctx = renameCtx;
     if (ctx) { closeDialog(dlg); await ctx.onSave(name); }
@@ -77,7 +84,7 @@ export function initRename() {
 export function openRename({ name, opener, onSave }) {
   const input = $('input-rename'), err = $('rename-error');
   renameCtx = { onSave };
-  input.value = name; input.removeAttribute('aria-invalid'); err.hidden = true;
+  input.value = name; input.removeAttribute('aria-invalid'); feedback(err, '');
   openDialog($('dialog-rename'), { opener, focusTarget: input });
   input.select();
 }
@@ -131,20 +138,28 @@ export function initRepair() {
   setupDialog(dlg);
   buildHelp();
   dlg.addEventListener('close', () => { repairOpen = false; });
+  dlg.addEventListener('close', () => { for (const id of ['repair-engine-message', 'repair-export-message', 'repair-details-message']) feedback($(id), ''); });
   $('btn-repair-close').addEventListener('click', () => closeDialog(dlg));
   $('btn-restart-engine').addEventListener('click', () => {
     if ($('btn-restart-engine').getAttribute('aria-disabled') === 'true') return;
-    restartEngine().then(() => repairOpen && refreshRepair());
+    const msg = $('repair-engine-message');
+    feedback(msg, '');
+    restartEngine().then((ok) => {
+      if (!repairOpen) return;
+      if (ok) feedback(msg, COPY.engineRestarted); else feedback(msg, COPY.engineFailed, 'error');
+      refreshRepair();
+    });
     refreshRepair();
   });
   $('btn-repair-export').addEventListener('click', async () => {
     const msg = $('repair-export-message');
-    try { await exportNow(); msg.hidden = true; } catch { msg.textContent = COPY.exportError; msg.hidden = false; announce(COPY.exportError); }
+    try { const r = await exportNow({ quiet: true }); feedback(msg, `${COPY.exportDone}. ${COPY.exportDoneBody(r.fileName)}`); }
+    catch { feedback(msg, COPY.exportError, 'error'); }
   });
   $('btn-open-reset').addEventListener('click', (e) => openReset({ opener: e.currentTarget }));
   $('btn-copy-details').addEventListener('click', async () => {
     const ok = await copyText($('repair-details-list').dataset.text || '');
-    showToast({ text: ok ? 'Copied details' : COPY.copyError, ms: ok ? TIMEOUTS.toastCopyMs : TIMEOUTS.toastErrorMs, error: !ok });
+    if (ok) feedback($('repair-details-message'), COPY.copiedDetails); else feedback($('repair-details-message'), COPY.copyError, 'error');
   });
   store.watch((s) => s.engine, () => { if (repairOpen) refreshRepair(); });
 }
@@ -162,34 +177,35 @@ let resetCtx = { count: 0, mode: 'confirm', onDone: null };
 function setResetStep(step) {
   const dlg = $('dialog-reset'), n = resetCtx.count;
   dlg.dataset.step = String(step);
-  $('reset-title').textContent = step === 1 ? COPY.reset1Title : COPY.reset2Title(n);
-  $('reset-body').textContent = step === 1 ? COPY.reset1Body(n) : COPY.reset2Body;
-  $('btn-reset-export').hidden = step !== 1; $('btn-reset-continue').hidden = step !== 1; $('btn-reset-confirm').hidden = step !== 2;
+  const known = n != null;
+  $('reset-title').textContent = step === 1 ? COPY.reset1Title : known ? COPY.reset2Title(n) : COPY.resetCountUnknown;
+  $('reset-body').textContent = step === 1 ? (known ? COPY.reset1Body(n) : COPY.reset2Body) : COPY.reset2Body;
   $('reset-message').hidden = true;
   resetCtx.mode = 'confirm';
   $('btn-reset-confirm').textContent = 'Delete all palettes';
   for (const id of ['btn-reset-export', 'btn-reset-continue', 'btn-reset-cancel', 'btn-reset-confirm']) $(id).disabled = false;
-  announce(step === 1 ? COPY.reset1Title : COPY.reset2Title(n));
+  announce($('reset-title').textContent);
 }
 
-function resetMessage(text, { mode } = {}) {
-  const m = $('reset-message'); m.textContent = text; m.hidden = false;
+function resetMessage(text, { mode, state = 'error' } = {}) {
+  feedback($('reset-message'), text, state);
   if (mode) { resetCtx.mode = mode; $('btn-reset-confirm').textContent = mode === 'reload' ? 'Reload' : 'Try again'; }
-  announce(text);
 }
 
 export function initReset() {
   const dlg = $('dialog-reset');
   setupDialog(dlg, { backdropClose: false });
+  dlg.addEventListener('cancel', (e) => { if (flags.resetting) e.preventDefault(); });   // Esc does nothing while deleting
   $('btn-reset-cancel').addEventListener('click', () => closeDialog(dlg));
   $('btn-reset-export').addEventListener('click', async () => {
-    try { await exportNow(); setResetStep(1); } catch { resetMessage(COPY.exportError); }
+    try { await exportNow({ quiet: true }); resetMessage(COPY.exportedContinue, { state: 'ok' }); $('btn-reset-continue').focus(); } catch { resetMessage(COPY.exportError); }
   });
   $('btn-reset-continue').addEventListener('click', () => { setResetStep(2); $('btn-reset-cancel').focus(); });   // safe choice first
   $('btn-reset-confirm').addEventListener('click', async () => {
     if (resetCtx.mode === 'reload') return location.reload();
     for (const id of ['btn-reset-cancel', 'btn-reset-confirm', 'btn-reset-continue', 'btn-reset-export']) $(id).disabled = true;
-    $('reset-body').textContent = COPY.resetting; $('reset-message').hidden = true; announce(COPY.resetting);
+    $('reset-body').textContent = COPY.resetting; feedback($('reset-message'), ''); announce(COPY.resetting);
+    $('reset-title').focus();                                              // the focused button is now disabled
     flags.resetting = true;
     try {
       await withTimeout(resetLibrary({ deleteDb: true }), TIMEOUTS.resetMs + 1000, 'RESET_TIMEOUT');
@@ -203,14 +219,19 @@ export function initReset() {
       flags.resetting = false;
       for (const id of ['btn-reset-cancel', 'btn-reset-confirm']) $(id).disabled = false;
       $('reset-body').textContent = COPY.reset2Body;
-      if (e?.code === 'BLOCKED' || e?.name === 'TimeoutError') resetMessage(COPY.resetBlocked, { mode: 'retry' });
+      $('btn-reset-confirm').focus();
+      if (e?.pending) resetMessage(COPY.resetPending, { mode: 'retry', state: 'warn' });
+      else if (e?.code === 'BLOCKED' || e?.name === 'TimeoutError') resetMessage(`${COPY.resetBlocked} ${COPY.resetBlockedBody}`, { mode: 'retry', state: 'warn' });
       else resetMessage(COPY.resetError, { mode: 'reload' });
     }
   });
 }
 
-export function openReset({ opener, count, onDone } = {}) {
-  resetCtx = { count: count ?? store.get().library.total, mode: 'confirm', onDone: onDone || resetCtx.onDone };
+/** Fresh, unfiltered count; null (unknown, e.g. in the repair state) gives the generic wording. */
+export async function openReset({ opener, count, onDone } = {}) {
+  let n = count;
+  if (n === undefined) { try { n = await dbCall(() => countPalettes(), TIMEOUTS.dbListMs, 'LIST_TIMEOUT'); } catch { n = null; } }
+  resetCtx = { count: n, mode: 'confirm', onDone: onDone || resetCtx.onDone };
   setResetStep(1);
   openDialog($('dialog-reset'), { opener, focusTarget: '#btn-reset-export' });
 }

@@ -13,6 +13,14 @@ export function decodeFile(file) {
   return createImageBitmap(file);
 }
 
+/** Dimensions of the decoded (EXIF-oriented) image. Decoding is off the main thread; the bitmap is closed at once. */
+export async function probeSize(file) {
+  const bmp = await createImageBitmap(file);
+  const size = { width: bmp.width, height: bmp.height };
+  bmp.close();
+  return size;
+}
+
 /** First image file from a drop or paste DataTransfer, or null. */
 export function firstImageFile(dt) {
   if (!dt) return null;

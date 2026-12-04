@@ -5,11 +5,11 @@ import { el, clear, icon } from './dom.js';
  * Fill `container` with a banner. kind: 'info' | 'warn' | 'error'. Buttons: [{label, id?, onClick, primary?}].
  * wait:true shows a spinner instead of an icon (always paired with a timeout elsewhere).
  */
-export function renderBanner(container, { kind = 'info', text, body, wait = false, buttons = [], id, extra }) {
+export function renderBanner(container, { kind = 'info', text, body, wait = false, buttons = [], id, extra, inline = false }) {
   clear(container);
   if (!text) { container.hidden = true; return; }
   container.hidden = false;
-  const b = el('div', { class: `banner banner--${kind}`, id, 'data-kind': kind },
+  const b = el('div', { class: `banner${inline ? ' banner--inline' : ''} banner--${kind}`, id, 'data-kind': kind },
     wait ? el('span', { class: 'spinner', 'aria-hidden': 'true' }) : icon(kind === 'error' ? 'alert' : 'info', 'banner__icon'),
     el('div', { class: 'banner__body' }, el('p', { class: 'banner__title', text }), body ? el('p', { class: 'banner__text', text: body }) : null, extra || null),
     buttons.length

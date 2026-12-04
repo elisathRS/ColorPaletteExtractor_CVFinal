@@ -13,7 +13,7 @@ client.onStatus((status, err) => {
   store.set({ engine: { status, error: err ? { code: err.code, message: err.message } : null } });
   if (status === 'ready' && userRestart) {
     userRestart = false;
-    showToast({ text: COPY.engineRestarted, ms: TIMEOUTS.toastMs });
+    if (!document.querySelector('#sheet-repair[open]')) showToast({ text: COPY.engineRestarted, ms: TIMEOUTS.toastMs });   // Repair shows it inline
     announce(COPY.engineRestarted);
   }
   if (status === 'error') userRestart = false;

@@ -10,16 +10,17 @@ import { dbCall, dbStatusFor, flags } from './db-guard.js';
 import * as library from './library.js';
 import * as panels from './panels.js';
 import { copyText } from './clipboard.js';
-import { validateFile, decodeFile, firstImageFile } from '../image/load-file.js';
-import { prepare, cloneImageData } from '../image/prepare.js';
+import { validateFile, probeSize, firstImageFile } from '../image/load-file.js';
+import { prepare, resizeTo, fitSize, cloneImageData } from '../image/prepare.js';
 import { makeThumbnail, makePreview } from '../image/thumbnail.js';
 import { cameraSupported, requestCamera, startPreview, stopStream, captureFrame, cameraStateFor } from '../image/webcam.js';
 import { formatRgb, paletteClipboardText } from '../color/format.js';
 import { $, focusEl } from '../ui/dom.js';
 import { COPY, CAMERA_TEXT, formatDate } from '../ui/copy.js';
 import { announce } from '../ui/announce.js';
+import { closeDialog } from '../ui/sheets.js';
 import { showToast, toastActionButton } from '../ui/toast.js';
-import { renderBanner, hideMessage } from '../ui/message.js';
+import { renderBanner, renderPlain, hideMessage } from '../ui/message.js';
 import { renderEngineBanner, renderDbBanner, engineBannerState, BANNER_ANNOUNCE } from '../ui/banners.js';
 import { renderResult } from '../ui/result-view.js';
 import { renderLibrary, focusTile } from '../ui/library-view.js';
@@ -102,7 +103,7 @@ async function showSaved(id, { focus }) {
 // =================================================================== start view: choosing photos
 function showStartMessage({ id, text, announceText, buttons }) {
   $('start-message').dataset.state = id;
-  renderBanner($('start-message'), { kind: 'error', text, buttons });
+  renderBanner($('start-message'), { kind: 'error', text, buttons, inline: true });
   announce(announceText || text);
 }
 const openPicker = () => $('file-input').click();
@@ -119,6 +120,9 @@ async function handleFile(file) {
   hideMessage($('start-message'));
   return startPhoto({ kind: 'upload', file });
 }
+
+/** After a failure, move focus to the result title (the error banner follows it in reading order). */
+function focusAfterError() { if (!modalOpen()) focusEl($('result-title')); }
 
 const defaultName = (fileName) => (String(fileName || '').replace(/\.[^.]*$/, '').trim() || 'Photo').slice(0, LIMITS.nameMax);
 
@@ -160,22 +164,28 @@ async function startPhoto(source) {
     setResult({ previewUrl: null, hasPrepared: false });
     setJob('idle', 'decode-failed');
     announce('Can’t read this photo');
+    focusAfterError();
     return;
   }
   return runExtract(seq, { first: true });
 }
 
 async function decodeAndPrepare(source, maxSide, seq) {
-  const bitmap = source.bitmap || await decodeFile(source.file);
+  const src = source.bitmap || source.file;
+  const bitmaps = [source.bitmap].filter(Boolean);
   try {
+    const size = source.bitmap ? { width: source.bitmap.width, height: source.bitmap.height } : await probeSize(src);
     if (source.kind === 'webcam') {
-      const blob = await makePreview(bitmap).catch(() => null);
+      const blob = await makePreview(source.bitmap).catch(() => null);
       if (blob && seq === jobSeq && photo) { photo.previewUrl = URL.createObjectURL(blob); setResult({ previewUrl: photo.previewUrl }); }
     }
-    const { imageData } = prepare(bitmap, maxSide);                       // <= maxSide, before the engine
-    const thumb = await makeThumbnail(bitmap).catch(() => null);          // before any DB transaction
-    return { imageData, thumb, srcWidth: bitmap.width, srcHeight: bitmap.height };
-  } finally { bitmap.close(); }
+    // decode + shrink straight to the target sizes (no full-size canvas on the main thread)
+    const [small, tiny] = await Promise.all([resizeTo(src, fitSize(size.width, size.height, maxSide)), resizeTo(src, fitSize(size.width, size.height, LIMITS.thumbSide))]);
+    bitmaps.push(small, tiny);
+    const { imageData } = prepare(small, maxSide);                        // <= maxSide, before the engine
+    const thumb = await makeThumbnail(tiny).catch(() => null);            // before any DB transaction
+    return { imageData, thumb, srcWidth: size.width, srcHeight: size.height };
+  } finally { for (const b of bitmaps) b.close(); }
 }
 
 // =================================================================== extraction
@@ -207,6 +217,7 @@ async function runExtract(seq, { first = false, k } = {}) {
     console.warn('extract failed', e?.code, e?.message);
     setJob('idle', id);
     announce(say);
+    focusAfterError();
   }
 }
 
@@ -285,7 +296,7 @@ function renderCamera({ status, message }) {
   stage.hidden = status !== 'ready';
   $('btn-capture').hidden = status !== 'ready';
   if (status === 'asking') { renderBanner(box, { text: COPY.cameraAsking, body: COPY.cameraAskingBody, wait: true }); box.dataset.state = 'camera-asking'; }
-  else if (status === 'ready') { hideMessage(box); }
+  else if (status === 'ready') { renderPlain(box, COPY.cameraReady); }
   else if (message) {
     const choose = { label: 'Choose photo', id: 'btn-camera-choose', onClick: () => { stopCamera(); go('#/start'); openPicker(); } };
     const again = { label: 'Try again', id: 'btn-camera-retry', onClick: () => openCamera() };
@@ -367,6 +378,13 @@ function sanitizeSettings(s) {
 }
 
 function onDb(ev) {
+  if (ev.type === 'deleted' && ev.late) {                                   // a blocked reset finished after the other tabs closed
+    flags.resetting = false;
+    closeDialog($('dialog-reset')); closeDialog($('sheet-repair'));
+    afterReset(); initDb();
+    showToast({ text: COPY.resetDone, ms: TIMEOUTS.toastLongMs }); announce(COPY.resetDone);
+    return;
+  }
   if (flags.resetting) return;
   const st = store.get().db.status;
   if (ev.type === 'blocked' && (st === 'opening' || st === 'blocked' || st === 'failed')) store.set({ db: { status: 'blocked' } });
@@ -537,7 +555,13 @@ function wireEvents() {
 
   // result
   $('btn-copy-all').addEventListener('click', () => { const c = store.get().result?.colors; if (c) copy(paletteClipboardText(c), COPY.copiedAll(c.length)); });
-  $('stepper-k').addEventListener('input', (e) => { if (store.get().result?.mode === 'unsaved') setResult({ k: clampK(e.target.value) }); });
+  for (const [id, d] of [['stepper-k-minus', -1], ['stepper-k-plus', 1]]) {
+    $(id).addEventListener('click', () => {
+      const r = store.get().result;
+      if (r?.mode !== 'unsaved' || $(id).getAttribute('aria-disabled') === 'true') return;
+      setResult({ k: clampK(r.k + d) });
+    });
+  }
   $('btn-update').addEventListener('click', updatePalette);
   $('btn-save').addEventListener('click', save);
   $('input-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } });

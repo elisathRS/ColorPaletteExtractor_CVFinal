@@ -4,6 +4,19 @@ export function fitSize(w, h, maxSide) {
   return { width: Math.max(1, Math.round(w * scale)), height: Math.max(1, Math.round(h * scale)) };
 }
 
+/**
+ * Decode and shrink in one step, off the main thread: createImageBitmap(src, {resizeWidth, resizeHeight}) never builds a full-size canvas.
+ * `size` is {width,height} from fitSize(). If the browser ignores or rejects resize options, falls back to the full bitmap
+ * (prepare() and the thumbnail then shrink it as before). The caller closes the result.
+ */
+export async function resizeTo(src, size) {
+  try {
+    return await createImageBitmap(src, { resizeWidth: size.width, resizeHeight: size.height, resizeQuality: 'high' });
+  } catch {
+    return createImageBitmap(src);
+  }
+}
+
 /** @param {ImageBitmap} bitmap  @returns {{imageData:ImageData, width:number, height:number}} (width/height of the downscaled data) */
 export function prepare(bitmap, maxSide) {
   const { width, height } = fitSize(bitmap.width, bitmap.height, maxSide);
