@@ -156,7 +156,7 @@ rest of the UI. This mirrors `states.json`; differences are listed in 3.9.
 |---|---|---|---|---|---|---|---|
 | `empty-library` | idle | Library has no palettes | `#library-empty` card. The same text is the tip on the start view's empty state (no onboarding flow) | T: Choose a photo to extract its colors · B: Palettes you save appear here. Your library lives only in this browser on this device. · Btn: Choose photo, Use camera | The two buttons | – | – |
 | `unsupported-file` | error | The file is not `image/*`, or it is over 30 MB | `#start-message` under the drop zone (inline, close to the problem; not a toast, because the user needs time to read it) | Not an image: T: This file isn’t a photo. Choose a JPEG, PNG or WebP image. · Too large: T: This photo is larger than 30 MB. Choose a smaller one. · Btn: Choose another photo | Opens the picker again | – | This file isn’t a photo (or: This photo is too large) |
-| `decoding` | waiting | A valid file or a camera frame is being read and shrunk | The photo area shows the photo as soon as it can, with an inline status | T: Reading photo… | – | 10 s → `decode-failed` | Reading photo |
+| `decoding` | waiting | A valid file or a camera frame is being read and shrunk | The photo area shows the photo as soon as it can, with the inline status beside or under it (never over the photo) | T: Reading photo… | – | 10 s → `decode-failed` | Reading photo |
 | `decode-failed` | error | `createImageBitmap` rejects, or 10 s | Photo area | T: Can’t read this photo. Try a JPEG, PNG or WebP image. · Btn: Choose another photo | New photo | – | Can’t read this photo |
 | `extracting` | waiting | Job sent to the engine (auto after a photo, or Update palette) | `#result-status` beside the palette area, indeterminate indicator. The photo stays visible. Choose another photo and Settings stay enabled; Save is disabled | T: Finding colors… | A new photo or Update cancels the wait (the engine is restarted behind the scenes if needed) | 20 s (scales with the image size) → `extract-timeout` | Finding colors |
 | `extract-timeout` | error | 20 s without a result. The engine is restarted automatically | `#result-status` in the palette area. The photo stays | T: This took too long. Try fewer colors or a smaller size. · Btn: Try again, Settings | Try again repeats the job. Settings opens `#sheet-settings` focused on Image size | – | Extraction took too long |
@@ -372,7 +372,7 @@ Everything works without a pointer. Tab order follows reading order; no positive
 Shortcuts: Ctrl/⌘+Z undoes the last delete while the toast is visible. No other single-key shortcuts (avoids 2.1.4 conflicts). Esc closes sheets and the camera.
 
 ### 6.2 Focus
-- **Focus is always visible:** 2 px ring using `--focus-ring`, 3:1 or better against both the glass chrome and the page, in light, dark and high contrast, offset
+- **Focus is always visible:** a ring at least 2 px thick (Sable uses 3 px) using `--focus-ring`, 3:1 or better against both the glass chrome and the page, in light, dark and high contrast, offset
   so it is never clipped by a rounded corner (WCAG 2.4.7, 2.4.11).
 - **Focus is never lost.** After a view change, focus moves to that view's `h1` (`tabindex="-1"`): the result after `palette-ready`, the library tab, and
   the start view on "Choose another photo". After delete, to the next tile (see `deleted` in 3.4). After Undo, to the restored tile. After a dialog closes, back to the
@@ -385,8 +385,8 @@ Shortcuts: Ctrl/⌘+Z undoes the last delete while the toast is visible. No othe
 
 ### 6.3 Status and live regions
 - **One** polite region, `#status` (`role="status"`, `aria-live="polite"`, `aria-atomic="true"`), present from first paint. Everything in the "Announce" column
-  goes there. To re-announce the same text, clear it and set it in the next frame (as in `examples/02-delete-with-undo/library.js`). Toasts are **not** also live
-  regions (no double announcing). Visible status text (`#result-status`, banners) is plain text, not live.
+  goes there. To re-announce the same text, clear it and set it in the next frame (as in `examples/02-delete-with-undo/library.js`). Toasts and banners are **not**
+  live regions (no double announcing). Visible status text (`#result-status`, banners, dialog feedback lines) is plain text, not live.
 - **Assertive**, `#status-urgent` (`role="alert"`): only when a person might wrongly believe their data is safe or they cannot continue: `save-error`, `storage-full`,
   `db-open-failed`. Everything else, including `extract-timeout` and camera errors, is polite because the user is already looking at that area.
 - Progress announcements are short and not repeated: say "Finding colors" once, not every stage.
@@ -410,7 +410,7 @@ Shortcuts: Ctrl/⌘+Z undoes the last delete while the toast is visible. No othe
   "Finding colors…" indicator becomes static text plus a non-animated bar.
 - **Reduced transparency / more contrast** (`prefers-reduced-transparency: reduce`, `prefers-contrast: more`): toolbar, sheets, toasts and banners become solid
   (`--surface-solid`) with a visible border. Provide the same solid fallback where `backdrop-filter` is not supported.
-- **Reflow and zoom:** works at 320 CSS px width and 200% text zoom with no horizontal scroll (the palette list stacks, the tile grid becomes one column).
+- **Reflow and zoom:** works at 320 CSS px width and 200% text zoom with no horizontal scroll (at 320 px the library grid is 1 column and the palette list is 2 columns).
 - **Photos and swatches stay solid and true-color.** Glass only on chrome and controls.
 - **Timing:** the Undo toast pauses while it has hover or focus (WCAG 2.2.1). Nothing times out silently; every limit leads to a state in section 3.
 
