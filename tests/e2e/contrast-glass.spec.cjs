@@ -68,8 +68,7 @@ for (const scheme of ['light', 'dark']) {
 
 test.describe('Settings / Repair text labels (ui-spec: icon + text from 601 px)', () => {
   test('toolbar buttons expose a visible .btn__label at desktop width', async ({ page }) => {
-    // FINDING F1: index.html has icon-only buttons; app.css (.toolbar__actions .btn__label) expects <span class="btn__label">.
-    test.fail(true, 'F1 (Loom, index.html:15-21): Settings and Repair buttons have no .btn__label, so no visible text label at >= 601 px');
+    // F1 (fixed by Loom): Settings and Repair show a visible .btn__label from 601 px.
     await A.openApp(page);
     await expect(page.locator('#btn-settings .btn__label')).toBeVisible();
     await expect(page.locator('#btn-repair .btn__label')).toBeVisible();

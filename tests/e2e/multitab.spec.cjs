@@ -97,14 +97,12 @@ test.describe('multi-tab', () => {
     await a.locator('#btn-open-reset').click();
     await a.locator('#btn-reset-continue').click();
     await a.locator('#btn-reset-confirm').click();
-    await expect(a.locator('#reset-message')).toHaveText('Close other tabs of this app, then try again.', { timeout: 20_000 });
-    await expect(a.locator('#btn-reset-confirm')).toHaveText('Try again');
+    // A queued delete (err.pending): the message says it will finish when the other tabs close.
+    await expect(a.locator('#reset-message')).toHaveText('Other tabs of this app are still open. If you close them, the library will be reset then.', { timeout: 20_000 });
     await expect(a.locator('#btn-reset-cancel')).toBeEnabled();         // no dead end: Cancel works
 
-    await b.evaluate(() => window.__held.close());                       // the queued delete now proceeds
-    await a.locator('#btn-reset-confirm').click();
+    await b.evaluate(() => window.__held.close());                       // the queued delete now proceeds; the late 'deleted' event closes dialogs
     await expect(a.locator('#dialog-reset')).not.toHaveAttribute('open', '', { timeout: 20_000 });
-    await expect(a.locator('#toast')).toContainText('Library reset');
     await a.locator('#nav-library').click();
     await expect(a.locator('#library-empty')).toBeVisible();
   });

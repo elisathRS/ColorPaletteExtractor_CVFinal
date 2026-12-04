@@ -74,13 +74,13 @@ test.describe('states', () => {
     expect(logs.length >= 0).toBe(true);
   });
 
-  test('Repair: Restart engine shows "Color engine restarted" and extraction still works', async ({ page }) => {
+  test('Repair: Restart engine shows "Color engine restarted" inline and extraction still works', async ({ page }) => {
     await A.openApp(page);
     await expect(page.locator('#banner-engine')).toBeHidden({ timeout: A.ENGINE_MS });
     await page.locator('#btn-repair').click();
     await expect(page.locator('#repair-engine-status')).toHaveText('Ready');
     await page.locator('#btn-restart-engine').click();
-    await expect(page.locator('#toast')).toContainText('Color engine restarted', { timeout: A.ENGINE_MS });
+    await expect(page.locator('#repair-engine-message')).toContainText('Color engine restarted', { timeout: A.ENGINE_MS });   // inline while Repair is open
     await expect(page.locator('#repair-engine-status')).toHaveText('Ready');
     await page.keyboard.press('Escape');
     await A.choose(page, A.FIXTURE);

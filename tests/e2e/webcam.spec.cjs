@@ -18,12 +18,12 @@ test.describe('webcam', () => {
     await page.addInitScript(RECORD);
     const logs = await A.openApp(page);
     await page.locator('#btn-use-camera').click();
-    await expect(page.locator('#camera-message')).toBeHidden();
-    await expect(page.locator('#camera-stage')).toBeVisible({ timeout: 15_000 });
+        await expect(page.locator('#camera-stage')).toBeVisible({ timeout: 15_000 });
     await expect(page.locator('#camera-preview')).toHaveJSProperty('paused', false);
     expect((await trackStates(page)).length).toBeGreaterThan(0);
     expect(await trackStates(page)).toContain('live');
     await expect(page.locator('#camera-message')).toHaveAttribute('data-state', 'camera-ready');
+    await expect(page.locator('#camera-message')).toContainText('Point the camera');
     await page.locator('#btn-capture').click();
     await A.waitPalette(page);
     expect(await trackStates(page), 'camera light must be off after capture').not.toContain('live');
