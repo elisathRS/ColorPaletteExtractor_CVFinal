@@ -85,6 +85,7 @@ Internal helper tokens (not frozen, may change): `--hairline` (decorative edges 
 
 ## 5. Toasts, modals and inline feedback
 - `#toast-region` is `popover="manual"`: it lives in the **top layer**, so it shows above an open modal `<dialog>`. Loom calls `region.showPopover()` when a toast is added and `region.hidePopover()` when none is left. Feature-detect `typeof region.showPopover === "function"`; without it the CSS falls back to a fixed region (z-index 60) that a modal would cover.
+- If a modal `<dialog>` opens while a toast is already showing, Loom calls `region.hidePopover()` then `region.showPopover()` so the region re-enters the top layer after the dialog (top-layer order is by insertion).
 - A modal `<dialog>` makes everything outside it inert, popover included. So a toast shown while a dialog is open cannot be clicked: **never put Undo on a toast over a dialog**.
 - **Primary channel inside sheets and dialogs is inline feedback** (`.banner--inline` or `.inline-message` in the sheet, plus `#status`): engine restarted, export done, reset step 1 and every error. Toasts are secondary there.
 - Toast durations come from `docs/ux-spec.md` §3.8 (copy toast 2 s, undo window 6 s). This file does not define timings.
@@ -116,7 +117,7 @@ Internal helper tokens (not frozen, may change): `--hairline` (decorative edges 
 | `#result-photo` | `figure.photo-preview` (`--placeholder` when there is no preview) |
 | `#result-status` | `.progress.progress--inline` while working, `.banner--inline` (+ `--error`) after |
 | `#palette-list` | `ul.palette[role=list]` |
-| `.swatch` | `li.swatch` + `data-text`, `--c`, `--share`; chip `button.swatch__chip` **also add `swatch-copy`** (ux-spec name; no CSS attached) |
+| `.swatch` | `li.swatch` + `data-text`, `--c`, `--share`; chip `button.swatch__chip`; data hooks `data-index`, `data-hex` (no CSS attached) |
 | `#btn-copy-all` | `.btn.btn--secondary` |
 | `#field-name`, `#input-name` | `.field` (+ `__label`, `__error`), `input.input` |
 | `#stepper-k`, `#btn-update` | `.stepper` (+ `__btn`, `__value`); `.btn.btn--secondary` |
@@ -126,7 +127,8 @@ Internal helper tokens (not frozen, may change): `--hairline` (decorative edges 
 | `#library-note`, `#library-count` | `p.view__subtitle` |
 | `#filter-favorites` | `.btn.btn--secondary` + `aria-pressed` |
 | `#library-grid` | `ul.library-grid[role=list]` |
-| `.tile` | `li.library-tile` **also add `tile`** (ux-spec name; no CSS attached) |
+| `.tile` | `li.library-tile`; data hook `data-id` (no CSS attached) |
+| `[data-role="feedback"]` (inside each dialog/sheet, ux-spec §3.10) | Styled like `.inline-message`; modifiers `.feedback--warn` / `.feedback--error` (or `data-state="warn\|error"`). No `role`, no `aria-live`; text also goes to `#status`. Honors `hidden` |
 | `#library-empty` | `.empty-state` |
 | `#library-loading` | `.progress.progress--indeterminate` |
 | `#btn-export`, `#btn-import` | `.btn.btn--secondary` |

@@ -429,8 +429,9 @@ img, video, canvas { max-width: 100%; display: block; }
   display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border: 0; border-inline-start: 4px solid var(--accent);
   border-radius: var(--radius-sm); background: transparent; font-size: var(--text-md); color: var(--text-primary);
 }
-.inline-message--warn { border-inline-start-color: var(--text-primary); }
-.inline-message--error { border-inline-start-color: var(--danger); }
+.inline-message--warn, [data-role="feedback"].feedback--warn, [data-role="feedback"][data-state="warn"] { border-inline-start-color: var(--text-primary); }
+.inline-message--error, [data-role="feedback"].feedback--error, [data-role="feedback"][data-state="error"] { border-inline-start-color: var(--danger); }
+[data-role="feedback"][hidden] { display: none; }
 .banner--inline.banner--warn { border-inline-start-color: var(--text-primary); }
 .banner--inline.banner--error { border-inline-start-color: var(--danger); }
 
@@ -564,8 +565,8 @@ img, video, canvas { max-width: 100%; display: block; }
   /* Banner: keep the 6 px status bar (do not reset border-inline-start); only the other three sides become 1 px system-color lines. */
   .banner { border-block: 1px solid CanvasText; border-inline-end: 1px solid CanvasText; border-inline-start: 6px solid Highlight; box-shadow: none; }
   .banner--warn, .banner--error { border-inline-start-color: CanvasText; }
-  .banner--inline, .inline-message { border: 0; border-inline-start: 4px solid Highlight; }
-  .banner--inline.banner--warn, .banner--inline.banner--error, .inline-message--warn, .inline-message--error { border-inline-start-color: CanvasText; }
+  .banner--inline, .inline-message, [data-role="feedback"] { border: 0; border-inline-start: 4px solid Highlight; }
+  .banner--inline.banner--warn, .banner--inline.banner--error, .inline-message--warn, .inline-message--error, [data-role="feedback"].feedback--warn, [data-role="feedback"].feedback--error, [data-role="feedback"][data-state] { border-inline-start-color: CanvasText; }
   .btn, .toolbar__tab, .select, .input, .stepper, .segmented { border: 1px solid ButtonText; forced-color-adjust: auto; }
   .btn--primary, .toolbar__tab[aria-current="page"], .toolbar__tab[aria-selected="true"] { background: Highlight; color: HighlightText; }
   .btn.glass.webcam__capture { background: Canvas; color: CanvasText; border: 2px solid ButtonText; }
