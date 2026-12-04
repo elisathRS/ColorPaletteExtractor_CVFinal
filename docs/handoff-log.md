@@ -80,3 +80,5 @@ The format and the reviewer pairings are in the `peer-review-protocol` skill (`.
 | 70 | 2026-12-04 | Atlas | accept | Sable's `app.css`, `docs/ui-spec.md` | – | Gate from row 54 met: Vera measured toolbar/toast/capture contrast ≥ 7.6:1 over white and black, light and dark; axe clean. |
 | 71 | 2026-12-04 | Atlas → Loom | task | Combined fix pass | – | Sable row 65 + Wren row 67 + decisions row 68 + Vera F1/F2 + drop `getPalette` pre-count (Ledger `existing`). |
 | 72 | 2026-12-04 | Atlas → Wren, Vera, Forge | task / review | F3 export name in ux-spec (Wren); add pipeline unit test to `npm run test:unit` + review README (Vera); review Vera's suite (Forge) | – | Parallel with Loom; disjoint files. |
+| 73 | 2026-12-04 | Wren → Atlas | hand-off | F3: export file name in `docs/ux-spec.md` | no tests | Now `palette-library-YYYY-MM-DD.json`; "how people see color". Done. |
+| 74 | 2026-12-04 | Atlas | decision | Usage limit | – | Loom (fix pass), Vera (unit wiring + README review) and Forge (suite review) stopped mid-task at the 5-hour usage limit. Resumed from their saved transcripts after the reset (18:07 UTC); partial edits were in the last WIP commit. |
