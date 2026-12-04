@@ -1,9 +1,9 @@
 // @ts-check
-// Serves public/ over HTTP (never file://) and runs the Playwright specs in tests/e2e.
+// Serves public/ over HTTP (never file://) WITH public/_headers applied (tests/server.mjs), so the suite runs under the real CSP.
 // Run: npx playwright test --trace off      (the pre-installed Chromium is used; never run `playwright install`)
 const { defineConfig, devices } = require('@playwright/test');
 
-const PORT = 8080;
+const PORT = 8090; // manual runs: `npx http-server public -p 8080` (no headers) still works
 const ORIGIN = `http://127.0.0.1:${PORT}`;
 
 module.exports = defineConfig({
@@ -11,18 +11,25 @@ module.exports = defineConfig({
   testMatch: '**/*.spec.cjs',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 1 : 0,
-  workers: process.env.CI ? 2 : undefined,
+  retries: 0, // never retry to get green: a flake is a finding
+  workers: process.env.CI ? 2 : 4,
   reporter: 'list',
-  // opencv.js is 11 MB and compiles ~8 MB of wasm per worker: be generous, and keep 4 workers from fighting over CPU.
+  // opencv.js is 11 MB and compiles ~8 MB of wasm per worker: be generous.
   timeout: 90_000,
   expect: { timeout: 15_000 },
   use: { baseURL: ORIGIN, trace: 'off', screenshot: 'off', video: 'off', deviceScaleFactor: 1 },
   webServer: {
-    command: `npx http-server public -p ${PORT} -a 127.0.0.1 -c-1`,
-    url: `${ORIGIN}/samples/README.md`, // always present; '/' is 404 until index.html exists
+    command: `node tests/server.mjs ${PORT}`,
+    url: `${ORIGIN}/samples/README.md`,
     reuseExistingServer: !process.env.CI,
     timeout: 30_000,
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    { name: 'chromium', testIgnore: /webcam\.spec\.cjs/, use: { ...devices['Desktop Chrome'] } },
+    {
+      // Fake camera: Chromium generates a test pattern; the fake UI auto-accepts the permission prompt.
+      name: 'webcam', testMatch: /webcam\.spec\.cjs/,
+      use: { ...devices['Desktop Chrome'], launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] }, permissions: ['camera'] },
+    },
+  ],
 });

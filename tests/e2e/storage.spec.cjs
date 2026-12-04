@@ -185,10 +185,11 @@ test.describe('storage: export / import', () => {
     }, samplePalette());
     expect(r.emptied).toBe(0);
     expect(r.after).toEqual(r.before);                         // identical records, same order
-    expect(r.res).toEqual({ imported: 2, skipped: 0, total: 2 });
+    expect(r.res).toEqual({ imported: 2, skipped: 0, total: 2, existing: 0 });
     expect(r.mergeRes.imported).toBe(2);
+    expect(r.mergeRes.existing).toBe(2);
     expect(r.bads).toEqual(['INVALID', 'INVALID', 'INVALID', 'INVALID']);
-    expect(r.partial).toEqual({ imported: 1, skipped: 1, total: 2 });
+    expect(r.partial).toEqual({ imported: 1, skipped: 1, total: 2, existing: 1 });
     expect(r.total).toBe(2);
     expect(r.mime).toBe('application/json');
     expect(r.fileName).toMatch(/^palette-library-\d{4}-\d{2}-\d{2}\.json$/);
