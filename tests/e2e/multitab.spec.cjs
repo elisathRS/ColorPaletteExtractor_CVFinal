@@ -98,7 +98,7 @@ test.describe('multi-tab', () => {
     await a.locator('#btn-reset-continue').click();
     await a.locator('#btn-reset-confirm').click();
     // A queued delete (err.pending): the message says it will finish when the other tabs close.
-    await expect(a.locator('#reset-message')).toHaveText('Other tabs of this app are still open. If you close them, the library will be reset then.', { timeout: 20_000 });
+    await expect(a.locator('#reset-message')).toHaveText('Other tabs of this app are still open. Close the other tabs and the reset finishes by itself.', { timeout: 20_000 });
     await expect(a.locator('#btn-reset-cancel')).toBeEnabled();         // no dead end: Cancel works
 
     await b.evaluate(() => window.__held.close());                       // the queued delete now proceeds; the late 'deleted' event closes dialogs
