@@ -20,7 +20,7 @@
   'use strict';
 
   const LIMITS = Object.freeze({
-    maxSide: 400, kMin: 2, kMax: 12, attemptsMin: 1, attemptsMax: 5,
+    maxSide: 400, maxPixels: 4096 * 4096, kMin: 2, kMax: 12, attemptsMin: 1, attemptsMax: 5,
     maxIter: 20, epsilon: 1.0,
   });
   const DEFAULTS = Object.freeze({ k: 6, colorSpace: 'lab', attempts: 3, alphaThreshold: 128 });
@@ -80,6 +80,10 @@
   function checkPixels(rgba, width, height) {
     if (!Number.isInteger(width) || !Number.isInteger(height)) throw badInput('width and height must be integers');
     if (width <= 0 || height <= 0) throw badInput('empty image (' + width + '×' + height + ')');
+    // Hard cap before any Mat allocation: a 4096² RGBA Mat is already 64 MB of the 128 MB initial heap.
+    if (width * height > LIMITS.maxPixels) {
+      throw badInput('image too large: ' + width + '×' + height + ' exceeds ' + LIMITS.maxPixels + ' pixels (4096×4096); downscale on the main thread first');
+    }
     let px = rgba;
     if (px instanceof ArrayBuffer) px = new Uint8Array(px);
     if (!ArrayBuffer.isView(px) || px.BYTES_PER_ELEMENT !== 1) throw badInput('pixels must be a Uint8ClampedArray (RGBA)');
@@ -188,15 +192,23 @@
 
       const counts = new Array(kEff).fill(0);
       for (let i = 0; i < n; i++) counts[lab[i]]++;
-      const colors = [];
+      // Centers that round to the same HEX are the same swatch (k > distinct colors splits a flat
+      // color into several clusters): merge them by summing counts. Different HEX stays separate,
+      // even when ΔE is tiny (near-duplicates are a UI hint, never merged silently).
+      const byHex = new Map();
       for (let i = 0; i < kEff; i++) {
         if (!counts[i]) continue; // empty cluster (fewer distinct colors than k)
         const x = c[i * 3], y = c[i * 3 + 1], z = c[i * 3 + 2];
         const triplet = useLab
           ? root.lab8ToRgb(x * 255 / 100, y + 128, z + 128) // float Lab -> OpenCV 8-bit scaling -> RGB
           : [root.clamp255(x), root.clamp255(y), root.clamp255(z)];
-        colors.push({ rgb: triplet, hex: root.rgbToHex(triplet), share: counts[i] / n });
+        const hex = root.rgbToHex(triplet);
+        const prev = byHex.get(hex);
+        if (prev) prev.count += counts[i];
+        else byHex.set(hex, { rgb: triplet, hex, count: counts[i] });
       }
+      const colors = [];
+      for (const v of byHex.values()) colors.push({ rgb: v.rgb, hex: v.hex, share: v.count / n });
       colors.sort((u, w) => (w.share - u.share) || (u.hex < w.hex ? -1 : u.hex > w.hex ? 1 : 0));
       return { colors, compactness: Number(compactness), sampled: n };
     } catch (e) {

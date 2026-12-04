@@ -27,16 +27,19 @@
   // (CV_32FC3, L 0..100, a/b ~ -127..127 -> RGB 0..1), so fractional cluster centers are not
   // quantized twice. Same OpenCV D65 formulas as the 8-bit path (colors.markdown, 4.13.0).
   function lab8ToRgb(L, a, b) {
-    const lab = new cv.Mat(1, 1, cv.CV_32FC3);
-    const rgb = new cv.Mat();
+    // Allocations live inside try: if the second one throws (heap full), the first is still deleted.
+    let lab = null;
+    let rgb = null;
     try {
+      lab = new cv.Mat(1, 1, cv.CV_32FC3);
+      rgb = new cv.Mat();
       lab.data32F.set([L * 100 / 255, a - 128, b - 128]);
       cv.cvtColor(lab, rgb, cv.COLOR_Lab2RGB);
       const f = rgb.data32F; // fresh view, read immediately
       return [clamp255(f[0] * 255), clamp255(f[1] * 255), clamp255(f[2] * 255)];
     } finally {
-      if (!lab.isDeleted()) lab.delete();
-      if (!rgb.isDeleted()) rgb.delete();
+      try { if (lab && !lab.isDeleted()) lab.delete(); } catch (_) { /* never mask the original error */ }
+      try { if (rgb && !rgb.isDeleted()) rgb.delete(); } catch (_) { /* never mask the original error */ }
     }
   }
 

@@ -53,54 +53,66 @@ publish dir (e.g. dist/ or public/)
 
 ## 3. Recommended `_headers` (place in the publish directory)
 
-> **Superseded by the verified file** `knowledge/netlify-deploy-engineer/examples/01-headers-file-checked/_headers`. It adds the CSP: a strict
-> page policy on `/` and `/index.html`, and `script-src 'self' 'unsafe-eval'` for `/cv.worker.js` only, because opencv.js 4.13.0 calls `new Function`
-> (embind). Proven in Chromium by `examples/02-opencv-under-csp`. It also sets `Cache-Control` on `/` itself, not just `/index.html`.
+The live file is `public/_headers`. It is the verified `knowledge/netlify-deploy-engineer/examples/01-headers-file-checked/_headers`, plus the
+`/worker/*` cache rule (the `public/worker/` modules). Checked by the header checks (26 + 3 for `/worker/*`, all pass) and by
+`examples/02-opencv-under-csp` in Chromium. Copy it when the file changes, so this section stays a true mirror.
 
 ```
-# OpenCV: never changes for a given version → cache forever in the browser.
+# public/_headers — Color Palette Extractor on Netlify. Path lines start at column 0; header lines are indented.
+# Based on knowledge/netlify-deploy-engineer/examples/01-headers-file-checked (verified: opencv.js 4.13.0 reaches cv-ready under these rules).
+
+# Versioned OpenCV build: never changes → cache for a year, never revalidate.
 /vendor/opencv-4.13.0/*
   Cache-Control: public, max-age=31536000, immutable
-  Content-Type: application/javascript; charset=utf-8
-  X-Content-Type-Options: nosniff
 
-# Only needed if a non-single-file build (separate .wasm) is ever used:
-/vendor/*/*.wasm
-  Content-Type: application/wasm
-  Cache-Control: public, max-age=31536000, immutable
-
-# App shell & worker: keep Netlify's revalidate-every-time default (shown explicitly)
-/index.html
-  Cache-Control: public, max-age=0, must-revalidate
+# App shell, modules (js/, worker/), styles and the OpenCV worker: revalidate on every load (new deploys show up at once).
 /cv.worker.js
   Cache-Control: public, max-age=0, must-revalidate
+/js/*
+  Cache-Control: public, max-age=0, must-revalidate
+/worker/*
+  Cache-Control: public, max-age=0, must-revalidate
+/css/*
+  Cache-Control: public, max-age=0, must-revalidate
 
-# General hardening (no third-party origins are needed: everything is self-hosted)
+# Page CSP (HTML documents only, listed per page so it never stacks): no eval, same-origin only.
+# img-src: Blob URL thumbnails and data: placeholders. media-src: webcam preview (mediastream:, blob:).
+# style-src 'self': no inline <style> or style="" attributes in HTML; CSSOM (el.style.x = ...) is not blocked.
+/
+  Cache-Control: public, max-age=0, must-revalidate
+  Content-Security-Policy: default-src 'self'; script-src 'self'; worker-src 'self'; img-src 'self' blob: data:; media-src 'self' blob: mediastream:; style-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'
+/index.html
+  Cache-Control: public, max-age=0, must-revalidate
+  Content-Security-Policy: default-src 'self'; script-src 'self'; worker-src 'self'; img-src 'self' blob: data:; media-src 'self' blob: mediastream:; style-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'
+/how-it-works.html
+  Cache-Control: public, max-age=0, must-revalidate
+  Content-Security-Policy: default-src 'self'; script-src 'self'; worker-src 'self'; img-src 'self' blob: data:; media-src 'self' blob: mediastream:; style-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'
+/resources.html
+  Cache-Control: public, max-age=0, must-revalidate
+  Content-Security-Policy: default-src 'self'; script-src 'self'; worker-src 'self'; img-src 'self' blob: data:; media-src 'self' blob: mediastream:; style-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'
+
+# Worker CSP: a dedicated worker enforces the policy delivered with its own script. The official opencv.js 4.13.0
+# calls new Function() (embind), so ONLY the worker gets 'unsafe-eval'. It also permits Wasm compilation. The page stays eval-free.
+/cv.worker.js
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'unsafe-eval'
+
+# Everything: other security headers only (no CSP here, so it never stacks with the rules above).
 /*
+  Permissions-Policy: camera=(self), microphone=(), geolocation=()
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
-  Permissions-Policy: camera=(self), microphone=()
 ```
 
-Equivalent `netlify.toml`:
+**Notes for the team**
 
-```toml
-[build]
-  publish = "dist"          # or "public" for a no-build static site
-  # command = "npm run build"   # omit for a plain static folder
+- **Expected console noise (do not "fix" it).** The worker logs one CSP `connect-src` violation for `fetch(data:…)`. The SINGLE_FILE
+  `opencv.js` tries that fetch first for its embedded wasm, the page's `connect-src 'self'` blocks it, and OpenCV falls back to decoding the embedded
+  base64. `cv-ready` still arrives. Do not add `connect-src data:`: it would widen the policy for no benefit.
+- **Every new HTML page needs its own CSP rule.** The page CSP is deliberately not on `/*`, because two policies would stack. A page with no rule
+  has no CSP at all. Add a `/<page>.html` block with the same page policy (and a `/` block if it is the new home), then rerun the header checks.
 
-[[headers]]
-  for = "/vendor/opencv-4.13.0/*"
-  [headers.values]
-    Cache-Control = "public, max-age=31536000, immutable"
-    Content-Type = "application/javascript; charset=utf-8"
-
-[[headers]]
-  for = "/*"
-  [headers.values]
-    X-Content-Type-Options = "nosniff"
-    Permissions-Policy = "camera=(self), microphone=()"
-```
+`netlify.toml` is only `[build] publish = "public"` (no build command, no `[[headers]]`, no redirects). Do not add `[[headers]]` there as well,
+because that would create a second source of headers.
 
 Syntax rules (Netlify *Custom headers*): in `_headers`, a path line, then indented `Name: value` lines.
 `#` starts a comment, header names are case-insensitive, and `*` wildcards and `:placeholders` are allowed

@@ -108,7 +108,11 @@ export class CvClient {
     ).then(({ colors, compactness, sampled, ms, roundTripMs }) => ({ colors, compactness, sampled, ms, roundTripMs }));
   }
 
-  /** Health check. Resolves { heapBytes, roundTripMs }. A missing pong within pingTimeoutMs restarts the worker. */
+  /**
+   * Health check. Resolves { heapBytes, roundTripMs }. Works while loading too (bypasses the ready gate).
+   * After ready, a missing pong within pingTimeoutMs restarts the worker; before ready it only rejects with TIMEOUT
+   * (the 30 s ready timeout governs loading).
+   */
   ping() {
     return this._request({ type: REQ.PING }, [], this.pingTimeoutMs, RES.PONG)
       .then(({ heapBytes, roundTripMs }) => ({ heapBytes, roundTripMs }));
@@ -239,15 +243,32 @@ export class CvClient {
 
   _pump() {
     if (this._inflight || !this._queue.length || !this._worker) return;
-    if (this._status !== 'ready') return;         // loading/restarting: _onReady() pumps; error: already rejected
-    const r = this._queue.shift();
+    let idx = 0;
+    if (this._status !== 'ready' && this._status !== 'busy') {
+      // loading/restarting: only ping may go out (the worker answers ping before cv-ready, 00 §5.5).
+      // Everything else waits for cv-ready, which pumps again. error: already rejected.
+      if (this._status !== 'loading' && this._status !== 'restarting') return;
+      idx = this._queue.findIndex((q) => q.msg.type === REQ.PING);
+      if (idx < 0) return;
+    }
+    const r = this._queue.splice(idx, 1)[0];
     r.id = crypto.randomUUID();
     r.t0 = performance.now();
+    r.preReady = !this._ready.settled;
     this._inflight = r;
     r.timer = setTimeout(() => {
       if (this._inflight !== r) return;
+      const err = codedError(CLIENT_ERR.TIMEOUT, `Engine did not answer "${r.msg.type}" within ${r.timeoutMs} ms`);
+      if (r.preReady && !this._ready.settled) {
+        // Still loading: importScripts/compile may block the worker's event loop for seconds. The 30 s ready timer
+        // owns loading, so a late pre-ready pong is not a hang: reject this ping only (a late reply is dropped by id).
+        this._inflight = null;
+        r.reject(err);
+        this._pump();
+        return;
+      }
       // cv.kmeans is synchronous and cannot be cancelled: the only recovery is terminate() + respawn.
-      this._autoRespawn(codedError(CLIENT_ERR.TIMEOUT, `Engine did not answer "${r.msg.type}" within ${r.timeoutMs} ms`));
+      this._autoRespawn(err);
     }, r.timeoutMs);
     if (r.msg.type === REQ.EXTRACT) this._setStatus('busy');
     try {
@@ -255,7 +276,7 @@ export class CvClient {
     } catch (e) {
       clearTimeout(r.timer);
       this._inflight = null;
-      this._setStatus('ready');
+      if (this._status === 'busy') this._setStatus('ready');
       r.reject(codedError(ERR.BAD_INPUT, 'Could not send to the engine: ' + e.message));
       this._pump();
     }

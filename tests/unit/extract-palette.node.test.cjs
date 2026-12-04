@@ -160,6 +160,28 @@ function run() {
     const m = match(r6, [[200, 30, 30], [30, 30, 200]]);
     check(r6.colors.length >= 2 && r6.colors.length <= 6 && m.worst <= 4 && Math.abs(sumShares(r6) - 1) < 1e-9 && r6.colors.every((c) => c.share > 0),
       `2 distinct colors with k=6: no empty clusters reported (${r6.colors.length} colors, ${r6.colors.map((c) => c.hex).join(' ')})`);
+    // Centers with identical HEX after rounding are merged (Alex/Atlas decision): 2 flat colors, k=6 -> exactly 2.
+    for (const colorSpace of ['lab', 'rgb']) {
+      let worstLen = 0, worstErr = 0, worstSum = 0, ok = true;
+      for (let t = 0; t < 10; t++) {
+        const r = extractPalette(two, 50, 50, { k: 6, colorSpace, attempts: 3 });
+        const mm = match(r, [[200, 30, 30], [30, 30, 200]]);
+        const hexes = new Set(r.colors.map((c) => c.hex));
+        if (r.colors.length !== 2 || hexes.size !== 2 || !sortedDesc(r)) ok = false;
+        worstLen = Math.max(worstLen, r.colors.length); worstErr = Math.max(worstErr, mm.worst);
+        worstSum = Math.max(worstSum, Math.abs(sumShares(r) - 1));
+        if (!mm.shares.every((s) => Math.abs(s - 0.5) <= 0.01)) ok = false;
+      }
+      check(ok && worstErr <= 4 && worstSum < 1e-9,
+        `[${colorSpace}] 2 flat colors, k=6, 10 runs: same-HEX centers merged -> exactly 2 colors, shares 0.5/0.5 sum to 1 (max len ${worstLen}, worst ${worstErr})`);
+    }
+    // Near-duplicates with different HEX are NOT merged: 4 colors 1 apart in R, k=4 in rgb -> 4 distinct HEX.
+    {
+      const near = bands(80, 20, [0, 1, 2, 3].map((d) => ({ rgb: [100 + d * 2, 120, 140], frac: 0.25 })));
+      const r = extractPalette(near, 80, 20, { k: 4, colorSpace: 'rgb' });
+      check(r.colors.length === 4 && new Set(r.colors.map((c) => c.hex)).size === 4,
+        `near-duplicates (different HEX) stay unmerged: ${r.colors.map((c) => c.hex).join(' ')}`);
+    }
     const flat = extractPalette(bands(40, 40, [{ rgb: [90, 90, 90], frac: 1 }]), 40, 40, { k: 5, colorSpace: 'rgb' });
     check(flat.colors.every((c) => c.share > 0) && Math.abs(sumShares(flat) - 1) < 1e-9 && maxDiff(flat.colors[0].rgb, [90, 90, 90]) === 0,
       `flat 1-color image with k=5 does not throw (${flat.colors.length} non-empty colors)`);
@@ -183,6 +205,20 @@ function run() {
   ];
   for (const [name, fn] of bad) { const c = codeOf(fn); check(c === 'BAD_INPUT', `BAD_INPUT: ${name} (${c})`); }
   check(codeOf(() => extractPalette(px4.buffer, 2, 2, {})) === 'no error', 'an ArrayBuffer of the right size is accepted');
+  // Input cap: width*height > 4096*4096 -> BAD_INPUT before any Mat allocation (counted via a matFromImageData spy).
+  {
+    const orig = cv.matFromImageData; let calls = 0;
+    cv.matFromImageData = function () { calls++; return orig.apply(this, arguments); };
+    const msgOf = (fn) => { try { fn(); return 'no error'; } catch (e) { return e.code + ': ' + e.message; } };
+    try {
+      const big = msgOf(() => extractPalette(new Uint8ClampedArray(4), 4097, 4096, {}));
+      const wide = msgOf(() => extractPalette(new Uint8ClampedArray(4), 16_777_217, 1, {}));
+      const edge = msgOf(() => extractPalette(new Uint8ClampedArray(4), 4096, 4096, {}));
+      check(/^BAD_INPUT: image too large/.test(big) && /^BAD_INPUT: image too large/.test(wide) && calls === 0,
+        `4097×4096 and 16777217×1 rejected as too large with no Mat allocated (matFromImageData calls: ${calls})`);
+      check(/^BAD_INPUT: size mismatch/.test(edge), `4096×4096 passes the cap (fails later only on buffer size: ${edge.slice(0, 40)}…)`);
+    } finally { cv.matFromImageData = orig; }
+  }
 
   // KMEANS_FAILED / OOM classification (stub cv.kmeans to throw what OpenCV.js / Emscripten throw)
   {
