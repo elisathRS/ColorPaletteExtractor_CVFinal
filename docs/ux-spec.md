@@ -106,11 +106,11 @@ the Back button (`#/extract`, `#/library`, `#/palette/<id>`, `#/camera`). No ser
 | Dialog feedback line (no id) | One inline line inside each of `#sheet-settings`, `#sheet-repair`, `#dialog-reset`, `#dialog-rename` | `data-role="feedback"`, plain text, not a live region (the text also goes to `#status`). See 3.10 |
 | `#status` | The one polite live region (`role="status"`, `aria-live="polite"`, `aria-atomic="true"`), visually hidden | Always in the DOM from first paint |
 | `#status-urgent` | The one assertive region (`role="alert"`), visually hidden | Rarely used. See 6.3 |
-| `#sheet-settings` | `<dialog>` Settings | Controls: `#set-k`, `#set-space`, `#set-size`, `#set-accuracy`, `#btn-settings-done`, and `#btn-settings-reset` ("Reset app data…", danger section at the bottom, opens `#dialog-reset`). See 5 |
-| `#btn-settings-reset` | "Reset app data…" in `#sheet-settings` | Destructive style, never the default focus. Same dialog and flow as `#btn-open-reset` (3.7) |
+| `#sheet-settings` | `<dialog>` Settings | Controls: `#set-k`, `#set-space`, `#set-size`, `#set-accuracy`, `#btn-settings-done`, `#btn-settings-reset` ("Reset to defaults", plain, no confirmation), and `#btn-settings-reset-data` ("Reset app data…", danger section, opens `#dialog-reset`). See 5 |
+| `#btn-settings-reset-data` | "Reset app data…" in `#sheet-settings` | Destructive style, never the default focus. Same dialog and flow as `#btn-open-reset` (3.7) |
 | `#sheet-repair` | `<dialog>` Repair | See section 4. Ids: `#repair-engine`, `#btn-restart-engine`, `#repair-library`, `#btn-repair-export`, `#repair-storage`, `#btn-open-reset`, `#repair-details`, `#btn-repair-close` |
 | `#dialog-rename` | `<dialog>` Rename | `#input-rename`, `#btn-rename-save`, `#btn-rename-cancel` |
-| `#dialog-reset` | `<dialog>` Reset app data (two steps; opened from `#btn-settings-reset` or `#btn-open-reset`) | `data-step="1\|2"`, `#btn-reset-export`, `#btn-reset-continue`, `#btn-reset-confirm`, `#btn-reset-cancel` |
+| `#dialog-reset` | `<dialog>` Reset app data (two steps; opened from `#btn-settings-reset-data` or `#btn-open-reset`) | `data-step="1\|2"`, `#btn-reset-export`, `#btn-reset-continue`, `#btn-reset-confirm`, `#btn-reset-cancel` |
 | `#page-how` | `how-it-works.html` root (`<main id="page-how">`) | Section 7 |
 | `#page-resources` | `resources.html` root (`<main id="page-resources">`) | Section 8 |
 
@@ -235,11 +235,12 @@ still finishes the task.
 | id | kind | Trigger | User sees (where) | Copy | Recovery | Timeout → next | Announce |
 |---|---|---|---|---|---|---|---|
 | `repair-open` | idle | `#btn-repair`, or Open Repair in a banner | `#sheet-repair` | See section 4 | – | – | – (dialog title is announced by the browser) |
-| `reset-step-1` | blocked | "Reset app data…" in Settings (`#btn-settings-reset`) or Repair (`#btn-open-reset`) | `#dialog-reset` step 1 (alert style). Default focus: Export first. Closing returns focus to the button that opened it | T: Reset app data? · B: This deletes all saved palettes and settings from this browser. This can’t be undone. Export first to keep a backup. · Btn: Export first, Continue, Cancel | Export first runs the export, then stays on this step and shows "Library exported. You can continue now." inline in the dialog (3.10; no toast behind the modal). Cancel or Esc closes | – | Export your library first? |
+| `reset-step-1` | blocked | "Reset app data…" in Settings (`#btn-settings-reset-data`) or Repair (`#btn-open-reset`) | `#dialog-reset` step 1 (alert style). Default focus: Export first. Closing returns focus to the button that opened it | T: Reset app data? · B: This deletes all saved palettes and settings from this browser. This can’t be undone. Export first to keep a backup. · Btn: Export first, Continue, Cancel | Export first runs the export, then stays on this step and shows "Library exported. You can continue now." inline in the dialog (3.10; no toast behind the modal). Cancel or Esc closes | – | Export your library first? |
 | `reset-step-2` | blocked | Continue | Same dialog, step 2. Default focus: Cancel (the safe choice). The destructive button is last and uses the danger style | T: Delete all app data? · B: This deletes every saved palette, preview and setting from this browser. This can’t be undone. · Btn: Cancel, Delete all app data | Cancel | – | Delete all app data? |
 | `resetting` | waiting | Delete all app data | Dialog shows "Deleting…" and the buttons are disabled | T: Deleting… | – | 10 s → `reset-blocked` | Deleting |
 | `reset-blocked` | error | `onblocked` on delete, or 10 s | Dialog, inline | T: Close other tabs of this app, then try again. · B: If you close them, the app data will be deleted then. · Btn: Try again, Cancel | A blocked delete may still complete when the other tab closes, so the app data can be deleted on its own. Try again re-checks; on completion `reset-done` shows | – | Close other tabs, then try again |
-| `reset-done` | success | Database deleted and re-created | Dialog and the sheet it came from (Settings or Repair) close. Start view or library shows `empty-library`. Settings return to defaults. Toast | T: All app data deleted. The app is empty now. | – | – | All app data deleted. The app is empty now |
+| `reset-pending` | warning | Delete still waiting after Continue, other tabs open | Dialog, inline. Button becomes Close | T: Other tabs of this app are still open. Close the other tabs and the reset finishes by itself. | Close other tabs; `reset-done` shows when it completes | – | Other tabs of this app are still open |
+| `reset-done` | success | Database deleted and re-created | Only the dialog closes; the sheet it came from (Settings or Repair) stays open, refreshed, and focus returns to the button that opened the dialog. If the delete finished late (after other tabs closed), the dialog and both sheets close instead. Start view or library shows `empty-library`. Settings return to defaults. Toast | T: All app data deleted. The app is empty now. | – | – | All app data deleted. The app is empty now |
 | `reset-error` | error | Any other failure | Dialog inline | T: Couldn’t delete the app data. Close other tabs and reload the page. · Btn: Reload, Cancel | Reload | – | Couldn’t delete the app data |
 | `storage-unknown` | idle | `navigator.storage.estimate` missing | In Repair, storage row | T: Storage details aren’t available in this browser. | – | – | – |
 
@@ -348,7 +349,7 @@ Initial focus: the Restart engine button, or in the `repair` state the Export li
   - "Photo size": 150 / **200 (recommended)** / 300 / 400 px. Help: "Larger sizes can find finer colors but take longer."
   - "Accuracy": Fast (1 try) / **Balanced (3 tries, recommended)** / Careful (5 tries). Help: "Careful takes longer and may give steadier results."
   - Footer of the sheet: "Changes apply to the next photo." Buttons: Done (primary), Reset to defaults.
-  - **Danger section** (last in the sheet, below the footer buttons, visually separated): button **Reset app data…** (`#btn-settings-reset`, destructive style,
+  - **Danger section** (last in the sheet, below the footer buttons, visually separated): button **Reset app data…** (`#btn-settings-reset-data`, destructive style,
     never the default focus) with the line "Deletes all saved palettes and settings in this browser." It opens the same two-step dialog as Repair (3.7).
   - Settings are saved as soon as they change (the Done button only closes). Cancel is not needed. Reset to defaults is a plain button with no confirmation (it only
     restores four settings).
