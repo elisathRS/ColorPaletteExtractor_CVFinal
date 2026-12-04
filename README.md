@@ -1,2 +1,137 @@
-# ColorPaletteExtractor_CVFinal
-Color palette extractor : Computer vision final exam: an OpenCV.js + WebAssembly + IndexedDB brower app built by a Claude Code Agent team 
+# Color Palette Extractor
+
+Upload a photo, or take one with your webcam, and get its main colors as a palette: RGB, HEX and the share of the image each color covers. Palettes are saved in a library that survives a page refresh.
+
+Everything runs in the browser. The k-means clustering uses OpenCV.js 4.13.0 (OpenCV compiled to WebAssembly) inside a Web Worker. There is no server, no account, no API key and no build step.
+
+> Status: not deployed yet. The Netlify steps in section 4 are ready to follow.
+
+## 1. What it does
+
+1. **Photo or webcam.** Choose a file (or drag one in), or capture one frame from the camera.
+2. The image is shrunk to about 200 to 400 px on its longest side.
+3. OpenCV.js runs k-means on the pixels inside a Web Worker, so the page stays responsive.
+4. You get a palette: swatches with RGB, HEX and the share of the image.
+5. Save it to the library. IndexedDB keeps it in this browser after a refresh.
+
+**Privacy.** Images and palettes never leave the device. The site has no analytics, no third-party scripts and no fonts or CDNs from other origins. Links on the Resources page open other sites only when you click them.
+
+**Browser support.** The tested target is Chromium (end-to-end tests run in Chromium through Playwright). The app needs Web Workers, WebAssembly, IndexedDB and `getUserMedia`. Firefox and Safari are *unverified*. The camera needs HTTPS or `http://localhost`.
+
+## 2. Run locally
+
+```bash
+npm install                        # dev tools only (tests, static server). The site itself has no build step.
+npx http-server public -p 8080     # same as: npm run serve (caching off)
+```
+
+Open http://localhost:8080. Do not open the HTML files with `file://`, because workers and IndexedDB need http.
+
+`http-server` does not apply `public/_headers`. The CSP and cache headers are therefore not active locally. Check them on the deployed site (section 4).
+
+## 3. Tests
+
+```bash
+npm run test:unit                  # unit tests (node --test on tests/unit/*.test.mjs)
+npx playwright test --trace off    # end-to-end tests in Chromium. Chromium is pre-installed: do not run `playwright install`.
+npm test                           # runs unit and then end-to-end
+```
+
+Rerun the verified knowledge examples (results go to `knowledge/_verify/RESULTS.md`):
+
+```bash
+cd knowledge/_verify && npm install && cd ../..
+OPENCV_JS=public/vendor/opencv-4.13.0/opencv.js node knowledge/_verify/run-all.mjs
+```
+
+## 4. Deploy to Netlify
+
+The site is the static folder `public/`. `netlify.toml` already sets `publish = "public"` and has no build command. Pick one of these three ways.
+
+**A. Connect the GitHub repo (recommended, continuous deploy)**
+
+1. In Netlify, choose **Add new site → Import an existing project → GitHub**, then pick `https://github.com/elisathRS/ColorPaletteExtractor_CVFinal`.
+2. Production branch: `main`.
+3. Build command: leave it **empty**. Publish directory: `public`. Netlify reads this from `netlify.toml`, so confirm it shows `public`.
+4. Deploy. From then on, every push to `main` deploys.
+
+**B. Netlify CLI**
+
+```bash
+npx netlify-cli login
+npx netlify-cli deploy --dir=public          # draft deploy with a preview URL
+npx netlify-cli deploy --dir=public --prod   # production deploy
+```
+
+If the folder is not linked to a site yet, the CLI asks you to create or link one.
+
+**C. Drag and drop**
+
+Drag the `public/` folder onto Netlify Drop. This site is not connected to the repo, so later pushes to `main` do not update it.
+
+**Verify after each deploy** (replace `SITE` with your site name; needs Node 18+):
+
+```bash
+node knowledge/netlify-deploy-engineer/examples/03-post-deploy-check/check-deploy.mjs https://SITE.netlify.app
+```
+
+Expect `DEPLOY OK`. Then, in the browser:
+
+- Open the site. The engine status reaches **Ready**.
+- Reload the page. In DevTools → Network, `opencv.js` shows `(disk cache)` or `(memory cache)`.
+- Click the camera option, allow access, and check that the preview appears (HTTPS only).
+- The Console shows **one expected message**: a CSP `connect-src` violation from the worker for `fetch(data:…)`. OpenCV tries that fetch first, then decodes its embedded WebAssembly itself, so `cv-ready` still arrives. Do not add `connect-src data:` to silence it.
+
+**Upgrading OpenCV.js.** Never overwrite a file under an immutable path. Add a new versioned folder instead:
+
+1. Add `public/vendor/opencv-X.Y.Z/opencv.js` (the official build) and a README with its source URL, version, byte size and sha256, like the 4.13.0 one.
+2. In `public/cv.worker.js`, change the `importScripts` path `/vendor/opencv-4.13.0/opencv.js` to the new path.
+3. In `public/_headers`, add a `/vendor/opencv-X.Y.Z/*` rule with `Cache-Control: public, max-age=31536000, immutable`. You can remove the 4.13.0 rule once nothing refers to it.
+4. The post-deploy script hard-codes the 4.13.0 path. Update its `OPENCV` constant and run it with `OPENCV_BYTES=<new size>`.
+5. Confirm `cv-ready` still arrives with the CSP on. Update `docs/04-netlify-deployment.md`.
+
+## 5. Project layout, security and recovery
+
+```
+.
+├── netlify.toml                 publish = "public", no build command
+├── package.json                 dev tools only (tests, static server)
+├── playwright.config.cjs
+├── CLAUDE.md                    project rules for the agent team
+├── public/                      the deployed site
+│   ├── index.html               app shell
+│   ├── how-it-works.html        plain-language guide and recovery steps
+│   ├── resources.html           links (open only on click)
+│   ├── _headers                 security headers and caching
+│   ├── cv.worker.js             classic worker that loads OpenCV.js
+│   ├── css/  js/               styles, UI, controller, image input, storage
+│   ├── worker/                  k-means pipeline, color conversion, protocol
+│   ├── samples/                 two generated sample images
+│   └── vendor/opencv-4.13.0/    pinned opencv.js (immutable)
+├── tests/                       unit/ (node --test), e2e/ (Playwright), fixtures/
+├── docs/                        architecture and topic docs 00-05, handoff-log.md
+├── knowledge/                   per-agent notes and verified examples (_verify/)
+└── .claude/                     agents and skills for the team
+```
+
+**Security headers** (in `public/_headers`):
+
+- **Pages** (`/`, `/index.html` and the other HTML pages): a strict CSP with no `eval`. It is same-origin only, with `frame-ancestors 'none'`.
+- **`/cv.worker.js` only**: `default-src 'none'; script-src 'self' 'unsafe-eval'`. OpenCV.js 4.13.0 calls `new Function`, so the worker needs this. The page stays eval-free.
+- **Everywhere** (`/*`, no CSP here): `Permissions-Policy: camera=(self), microphone=(), geolocation=()`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`.
+- **Caching**: `/vendor/opencv-4.13.0/*` is immutable for a year. The app shell and the worker revalidate on every load.
+- There is no SPA catch-all rewrite (a wrong OpenCV path is a real 404) and no COOP/COEP headers (single-threaded build).
+
+**How to recover.** Open the app and click the **Repair** button (wrench icon at the top). It can restart the engine, export the library to a file, or reset the library. Export before you reset: a reset deletes every saved palette in this browser. The steps are also on `/how-it-works.html`. For developers, see `docs/05-troubleshooting-hangs-devtools.md`.
+
+## 6. How the team was built
+
+This project was built by a team of Claude Code agents, coordinated by the orchestrator Atlas. Each agent owns one layer, hands work back through the orchestrator, and goes through peer review before acceptance. The rules are in `CLAUDE.md`, the roles in `docs/expert-roster.md`, and the hand-off and review log in `docs/handoff-log.md`.
+
+## 7. Known limitations
+
+- **Private or Incognito windows** lose the library when the window closes. Browsers can also clear site data under storage pressure, and "Clear site data" deletes the library. Export regularly.
+- **k-means is random.** The same photo can give slightly different colors from run to run. Raising the accuracy setting (more attempts) makes results more stable.
+- **Single-threaded OpenCV.js build** (no threads, no SIMD). Extraction runs on one worker thread, which is why images are shrunk first.
+- **About 11 MB first load** (`opencv.js` is 10,964,323 bytes). The browser caches it for later visits. Netlify's compressed transfer size is *unverified* until the first live deploy.
+- **Browsers other than Chromium** are *unverified*.
