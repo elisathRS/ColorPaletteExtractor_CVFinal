@@ -51,7 +51,11 @@ test('describeColor and accessible names', () => {
   assert.equal(F.describeColor([128, 128, 128]), 'gray');
   assert.equal(F.describeColor([255, 190, 120]), 'light orange');
   const c = { rgb: [38, 70, 83], hex: '#264653', share: 0.31 };
-  assert.equal(F.swatchAccessibleName(c, 0, 4), 'Color 1 of 4: dark teal, #264653, 31% of the image');
+  assert.equal(F.describeColor([231, 111, 81]), 'orange'); // #E76F51 terracotta, hue 12 deg
+  assert.equal(F.describeColor([220, 40, 40]), 'red');
+  assert.equal(F.swatchAccessibleName(c, 0, 5), 'Color 1 of 5, #264653, dark teal, 31 percent');
+  assert.equal(F.swatchAccessibleName({ rgb: [231, 111, 81], hex: '#E76F51', share: 0.004 }, 4, 5),
+    'Color 5 of 5, #E76F51, orange, less than 1 percent');
   assert.equal(F.clipboardText(c), '#264653 · rgb(38, 70, 83) · 31%');
 });
 

@@ -69,3 +69,5 @@ The format and the reviewer pairings are in the `peer-review-protocol` skill (`.
 | 59 | 2026-12-04 | Atlas → Wren, Sable | review | Loom's app (round 1) | – | Wren: states, copy, a11y. Sable: visual styles. In parallel. |
 | 60 | 2026-12-04 | Atlas → Vera | task | Wave 3 full e2e suite on the assembled app | – | Persistence via UI, two-tab upgrade, quota UI, 50-run leak via UI, axe + keyboard, long tasks, fake webcam, measured glass contrast, untested states, `page.goto` flake. |
 | 61 | 2026-12-04 | Atlas → Alex, Ledger, Harbor | task | Swatch name + describeColor band; `importLibrary` `existing` count; README | – | In parallel, disjoint files. |
+| 62 | 2026-12-04 | Alex → Atlas | hand-off | `format.js` fixes | tests pass | 20/20 unit. Swatch name per ux-spec §6.4; #E76F51 reads "orange". No signature change. |
+| 63 | 2026-12-04 | Atlas | accept | Alex's `format.js`, fixtures, color rules | – | Loom's major was the wording conflict, settled by row 58 and fixed; nits done. Accepted without round 2. |

@@ -240,7 +240,9 @@ Barrel `index.js` re-exports everything. Plain objects and Promises only. Failur
 - `history-repo.js`: `addHistory`, `listHistory`, `trimHistory`, `countHistory`; `HISTORY_MAX = 500`. The save transaction trims inside itself.
   History types used: `save`, `rename`, `delete`, `restore`, `export`, `import` (the `type` value is free text, not part of the frozen schema).
 - `quota.js`: `estimate()`, `persisted()`, `requestPersist()` (page only; sets `persistAsked`).
-- `export-import.js`: `exportLibrary()`, `exportToBlob()`, `importLibrary(json, {mode:'merge'|'replace'})`, `resetLibrary({deleteDb, keepSettings})`.
+- `export-import.js`: `exportLibrary()`, `exportToBlob()`, `importLibrary(json, {mode:'merge'|'replace'})` -> `{imported, skipped, total, existing}`, `resetLibrary({deleteDb, keepSettings})`.
+  `existing` = valid records whose id was already stored before the import (`getKey` requests queued first in the same readwrite tx, so
+  they see the pre-import state; also in `replace` mode). Additive: `imported`/`skipped`/`total` unchanged; new records = `imported - existing`.
 
 Tested in Chromium (Playwright): reload persistence, one readwrite tx per save, favorite index count, export/import round trip, two-tab bump,
 `VersionError`, blocked timeout, quota mapping via a stubbed `put` that throws `QuotaExceededError`.

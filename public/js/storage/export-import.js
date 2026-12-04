@@ -26,7 +26,8 @@ export function exportToBlob(data) {
 /**
  * Validate and write palettes in ONE transaction. `json` is an object or a JSON string.
  * mode 'merge' (default): upsert by id. mode 'replace': clear palettes + thumbnails first.
- * Returns {imported, skipped, total}. Invalid records are skipped; a wrong file throws StorageError('INVALID').
+ * Returns {imported, skipped, total, existing}; `existing` = how many valid records had an id already in the library before this import
+ * (counted in the same transaction, before any write; in 'replace' mode it is what the clear is about to overwrite). Invalid records are skipped; a wrong file throws StorageError('INVALID').
  */
 export async function importLibrary(json, { mode = 'merge' } = {}) {
   let data = json;
@@ -37,13 +38,15 @@ export async function importLibrary(json, { mode = 'merge' } = {}) {
   if (data.format !== EXPORT_FORMAT) throw new StorageError('INVALID', `Unsupported export format ${data.format}.`);
   const good = [];
   for (const p of data.palettes) { try { good.push(normalizePalette(p)); } catch { /* counted as skipped */ } }
+  let existing = 0;
   await runTx(['palettes', 'thumbnails', 'history'], 'readwrite', (tx) => {
     const s = tx.objectStore('palettes');
+    for (const rec of good) { s.getKey(rec.id).onsuccess = (e) => { if (e.target.result !== undefined) existing++; }; } // queued before any write
     if (mode === 'replace') { s.clear(); tx.objectStore('thumbnails').clear(); }
     for (const rec of good) s.put(rec);
     addHistoryInTx(tx, 'import', null);
   });
-  return { imported: good.length, skipped: data.palettes.length - good.length, total: data.palettes.length };
+  return { imported: good.length, skipped: data.palettes.length - good.length, total: data.palettes.length, existing };
 }
 
 /**

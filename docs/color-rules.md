@@ -39,7 +39,7 @@ Never compare unsorted (k-means order is random).
 ## Labels on swatches
 Text is black or white, whichever has the higher WCAG contrast (`labelTextFor` returns `'dark'|'light'`, for CSS `data-text`). Worst case over
 sRGB is about 4.58:1, so >= 4.5:1 always holds (unit test samples the whole cube). Swatches get a 1px hairline (SC 1.4.11); HEX is always visible
-(SC 1.4.1). Accessible name: `swatchAccessibleName` ("Color 1 of 4: dark teal, #264653, 31% of the image").
+(SC 1.4.1). Accessible name: `swatchAccessibleName` (ux-spec 6.4: "Color 1 of 5, #264653, dark teal, 31 percent"; shares under 0.5% say "less than 1 percent"). `describeColor` treats hue 10-40 deg as orange (so #E76F51 reads "orange", not "red").
 
 ## Identical swatches (decision, round 1 review)
 Rule: after rounding centers to RGB and dropping empty clusters, the worker **merges centers with the exact same HEX** (sum their shares, keep one entry), then sorts.
