@@ -381,7 +381,7 @@ function sanitizeSettings(s) {
 function onDb(ev) {
   if (ev.type === 'deleted' && ev.late) {                                   // a blocked reset finished after the other tabs closed
     flags.resetting = false;
-    closeDialog($('dialog-reset')); closeDialog($('sheet-repair')); closeDialog($('sheet-settings'));
+    closeDialog($('dialog-reset')); closeDialog($('sheet-repair')); closeDialog($('sheet-settings'));   // late path: the opener may be gone, so close the sheets
     afterReset(); initDb();
     showToast({ text: COPY.resetDone, ms: TIMEOUTS.toastLongMs }); announce(COPY.resetDone);
     return;
