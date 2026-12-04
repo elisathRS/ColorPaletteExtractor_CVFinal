@@ -35,6 +35,12 @@ Rules:
    itself when the engine is ready (same 30 s limit). Browsing the library never waits for the engine.
 3. Leaving an unsaved result (Library tab, "Choose another photo", closing the tab) never shows a confirmation alert. The unsaved palette is cheap to
    recreate. Instead, the result view keeps Save visible, and the tab bar shows nothing special. (HIG: no alerts for common, recoverable actions.)
+3a. **A saved result does not linger (Extract starts fresh).** Right after Save succeeds, the result stays on screen so the person sees the confirmation
+   (button "Saved", toast "Saved to library" with View). Once a result has been saved, leaving the Extract view clears it: the Library tab, the toast's
+   View, and opening any palette all release the photo and the palette. When the person comes back, the Extract tab shows `#view-start` (Choose photo / Use
+   camera), not the old result. Pressing the Extract tab while already on the saved result is not leaving, so nothing is cleared. The saved palette is still in
+   the library. This rule applies only to a result that has been saved; an unsaved result keeps rule 3 (kept when leaving, no confirmation). Showing
+   `#view-start` this way follows the normal `#view-start` focus rules (6.2); no extra announcement.
 4. **Update palette** (re-run with a different number of colors) reuses the prepared photo that is still in memory. It is a secondary button next to a
    "Colors" stepper (2 to 12). It changes the number for this photo only and does not change the Settings default.
 5. Default palette name: the file name without its extension (max 60 characters), or "Camera photo, 4 Dec 2026" for the camera. The user can edit it before

@@ -61,9 +61,20 @@ function clearSavedView() {
   if (savedUrl) { URL.revokeObjectURL(savedUrl); savedUrl = null; }
 }
 
+/** A result that was saved is done: once the user leaves Extract, release the photo and start fresh next time. */
+function dropSavedDraft() {
+  const r = store.get().result;
+  if (!r || r.mode !== 'unsaved' || r.saveStatus !== 'saved') return;
+  jobSeq++;
+  releasePhoto();                                  // revokes the preview URL, drops prepared ImageData and thumbnail
+  held = null;
+  store.set({ result: null, job: { phase: 'idle', error: null } });
+}
+
 async function route({ focus = false, focusId } = {}) {
   const h = currentHash();
   if (h !== '#/camera') stopCamera();
+  if (h === '#/library' || h === '#/start' || h === '#/camera' || h.startsWith('#/palette/')) dropSavedDraft();
   if (h.startsWith('#/palette/')) return showSaved(decodeURIComponent(h.slice(10)), { focus });
   if (h === '#/library') { clearSavedView(); return showLibrary({ focus, focusId }); }
   if (h === '#/camera') {
