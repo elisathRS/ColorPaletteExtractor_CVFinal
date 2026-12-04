@@ -53,10 +53,36 @@ test('helper functions exist in both copies', async () => {
   assert.deepEqual(fnNames(classic), fnNames(esm), 'function names differ between the two protocol copies');
 });
 
-test('protocol version is 1 and core message types are defined', async () => {
-  const { esm } = await load();
-  const blob = JSON.stringify(plain(esm));
-  for (const t of ['extract', 'ping', 'info', 'cv-ready', 'cv-error', 'progress', 'result', 'error', 'pong']) {
-    assert.ok(blob.includes(`"${t}"`), `message type "${t}" (00 section 5.2/5.3) not found in protocol constants`);
+const bodyOf = (file) => {
+  const t = fs.readFileSync(file, 'utf8');
+  const count = (m) => t.split(m).length - 1;
+  assert.equal(count('// BEGIN PROTOCOL'), 1, `${path.relative(root, file)}: "// BEGIN PROTOCOL" must appear exactly once`);
+  assert.equal(count('// END PROTOCOL'), 1, `${path.relative(root, file)}: "// END PROTOCOL" must appear exactly once`);
+  const i = t.indexOf('// BEGIN PROTOCOL'), j = t.indexOf('// END PROTOCOL');
+  assert.ok(i < j, `${path.relative(root, file)}: BEGIN must come before END`);
+  return t.slice(i, j);
+};
+
+test('text between BEGIN/END PROTOCOL markers is byte-for-byte identical in both files', () => {
+  need(esmPath); need(classicPath);
+  const a = bodyOf(esmPath), b = bodyOf(classicPath);
+  assert.ok(a.length > 200, 'marker body suspiciously short');
+  assert.equal(a, b, 'protocol bodies differ: edit both files (and 00 section 5)');
+});
+
+test('VERSION === 1 in both copies', async () => {
+  const { esm, classic } = await load();
+  assert.equal(esm.PROTOCOL.VERSION, 1);
+  assert.equal(classic.PROTOCOL.VERSION, 1);
+});
+
+test('message types and the five worker error codes exist in both copies', async () => {
+  const { esm, classic } = await load();
+  for (const [name, P] of [['js/compute/protocol.js', esm.PROTOCOL], ['worker/protocol.js', classic.PROTOCOL]]) {
+    assert.deepEqual(Object.values(P.REQ).sort(), ['extract', 'info', 'ping'], `${name} REQ`);
+    for (const t of ['cv-ready', 'cv-error', 'progress', 'result', 'error', 'pong', 'info']) {
+      assert.ok(Object.values(P.RES).includes(t), `${name}: response type "${t}" missing`);
+    }
+    assert.deepEqual(Object.values(P.ERR).sort(), ['BAD_INPUT', 'KMEANS_FAILED', 'NOT_READY', 'OOM', 'PROTOCOL'], `${name} ERR codes`);
   }
 });

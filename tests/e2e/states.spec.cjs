@@ -26,7 +26,10 @@ test.describe('states', () => {
     await expect(page.locator('#view-result')).toHaveAttribute('data-state', 'extracting', { timeout: A.ENGINE_MS });
     const t0 = Date.now();
     await expect(page.locator('#view-result')).toHaveAttribute('data-state', 'extract-timeout', { timeout: 40_000 });
-    console.log(`extract-timeout state after ${Date.now() - t0} ms of extracting (limit 20 s at 200 px)`);
+    const waitedMs = Date.now() - t0;
+    console.log(`extract-timeout state after ${waitedMs} ms of extracting (limit 20 s at 200 px)`);
+    expect(waitedMs, 'timeout state must appear at the ~20 s watchdog, not earlier (a too-short timeout) or much later').toBeGreaterThanOrEqual(19_000);
+    expect(waitedMs).toBeLessThanOrEqual(25_000);
     await expect(page.locator('#result-status')).toContainText('This took too long. Try fewer colors or a smaller size.');
     await expect(page.locator('#status')).toHaveText('Extraction took too long');
     await expect(page.locator('#result-status .spinner')).toHaveCount(0);

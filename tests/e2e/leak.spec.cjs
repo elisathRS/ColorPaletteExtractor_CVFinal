@@ -2,7 +2,8 @@
 const { test, expect } = require('@playwright/test');
 const A = require('./helpers/app.cjs');
 
-const GROWTH_STEP = 32 * 1024 * 1024;
+// The heap doubles when it grows (128 -> 256 -> 512 MB), so the assertion is "no growth". Detection power is proven in
+// engine.spec.cjs (400x400 noise, 200 runs, with a negative control); this UI test guards the real wiring end to end.
 
 async function heapBytes(page) {
   await page.locator('#btn-repair').click();
@@ -33,6 +34,6 @@ test('50 UI extractions: engine heap plateaus and extraction stays under 1 s', a
   const perRun = Math.round((Date.now() - t0) / 50);
   const after = await heapBytes(page);
   console.log(`UI leak test: heap before=${before} after=${after} delta=${after - before}; ${perRun} ms per UI round trip`);
-  expect(after - before, 'engine heap grew by more than one growth step over 50 runs').toBeLessThanOrEqual(GROWTH_STEP);
+  expect(after - before, 'engine heap grew over 50 runs').toBe(0);
   expect(perRun, 'click-to-palette round trip (200 px, k=6, attempts=3) under 1 s').toBeLessThan(1000);
 });

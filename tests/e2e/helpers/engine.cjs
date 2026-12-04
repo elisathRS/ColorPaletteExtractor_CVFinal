@@ -100,4 +100,56 @@ function matchColors(expected, actual) {
   });
 }
 
-module.exports = { ROOT, BLANK_PAGE, loadFixture, openBlank, loadImage, createClient, waitReady, extract, tryExtract, info, restart, expectedColors, matchColors };
+/** window.__img = size x size deterministic RGBA noise (worst case for k-means: every pixel differs; no downscale at size <= 400). */
+async function loadNoise(page, size = 400) {
+  return page.evaluate((n) => {
+    const data = new Uint8ClampedArray(n * n * 4);
+    let s = 12345;
+    for (let i = 0; i < data.length; i += 4) {
+      s = (Math.imul(s, 1664525) + 1013904223) >>> 0; data[i] = s >>> 24;
+      s = (Math.imul(s, 1664525) + 1013904223) >>> 0; data[i + 1] = s >>> 24;
+      s = (Math.imul(s, 1664525) + 1013904223) >>> 0; data[i + 2] = s >>> 24;
+      data[i + 3] = 255;
+    }
+    window.__img = { width: n, height: n, data: Array.from(data) };
+    return { width: n, height: n };
+  }, size);
+}
+
+/** Serve extract-palette.js with `self.extractPalette` wrapped/replaced. `body` runs inside the new function (args: rgba,w,h,p,stage; `real` = original).
+ *  No file in public/ is edited: the patch exists only in this browser context. */
+async function routeExtract(context, body) {
+  const original = fs.readFileSync(path.join(ROOT, 'public/worker/extract-palette.js'), 'utf8');
+  await context.route('**/worker/extract-palette.js', (r) => r.fulfill({
+    status: 200, contentType: 'text/javascript',
+    body: original + `\n;(function(){ var real = self.extractPalette; self.extractPalette = function(rgba, w, h, p, stage){ ${body} }; })();`,
+  }));
+}
+
+/** Serve js/compute/cv-client.js with one literal replaced (a mutant). Throws if the replacement did not apply. */
+async function routeClientMutant(context, from, to) {
+  const original = fs.readFileSync(path.join(ROOT, 'public/js/compute/cv-client.js'), 'utf8');
+  const body = original.replace(from, to);
+  if (body === original) throw new Error(`mutation target not found in cv-client.js: ${from}`);
+  await context.route('**/js/compute/cv-client.js', (r) => r.fulfill({ status: 200, contentType: 'text/javascript', body }));
+}
+
+/** Count Worker.prototype.terminate() calls in every page of this context (window.__terminated). Call BEFORE page.goto. */
+async function spyTerminate(context) {
+  await context.addInitScript(() => {
+    window.__terminated = 0;
+    const real = Worker.prototype.terminate;
+    Worker.prototype.terminate = function () { window.__terminated++; return real.call(this); };
+  });
+}
+
+/** Heap growth over `runs` extractions after a warm-up. heapBytes = HEAP8.length, which only ever grows (128 -> 256 -> 512 MB: it doubles). */
+async function heapGrowth(page, params, { runs = 200, warmup = 5 } = {}) {
+  for (let i = 0; i < warmup; i++) await extract(page, params);
+  const before = (await info(page)).heapBytes;
+  for (let i = 0; i < runs; i++) await extract(page, params);
+  const after = (await info(page)).heapBytes;
+  return { before, after, delta: after - before };
+}
+
+module.exports = { loadNoise, routeExtract, routeClientMutant, spyTerminate, heapGrowth, ROOT, BLANK_PAGE, loadFixture, openBlank, loadImage, createClient, waitReady, extract, tryExtract, info, restart, expectedColors, matchColors };

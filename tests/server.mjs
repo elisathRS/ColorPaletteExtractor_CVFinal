@@ -30,6 +30,19 @@ export function parseHeaders(text) {
   return rules;
 }
 
+/** Headers for a path. Like Netlify, a header set by several matching rules is combined (comma-joined, in file order), not overwritten. */
+export function headersFor(rules, pathname) {
+  const out = {};
+  for (const r of rules) {
+    if (!r.re.test(pathname)) continue;
+    for (const [k, v] of r.headers) {
+      const key = Object.keys(out).find((x) => x.toLowerCase() === k.toLowerCase()) || k;
+      out[key] = key in out ? `${out[key]}, ${v}` : v;
+    }
+  }
+  return out;
+}
+
 const rules = parseHeaders(fs.readFileSync(path.join(ROOT, '_headers'), 'utf8'));
 
 export function startServer(port = PORT) {
@@ -40,7 +53,7 @@ export function startServer(port = PORT) {
     const ok = file.startsWith(ROOT) && fs.existsSync(file) && fs.statSync(file).isFile() && path.basename(file) !== '_headers';
     if (!ok) { res.writeHead(404, { 'Content-Type': 'text/plain', 'X-Content-Type-Options': 'nosniff' }); return res.end('Not found'); }
     const h = { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' };
-    for (const r of rules) if (r.re.test(pathname)) for (const [k, v] of r.headers) h[k] = v;
+    Object.assign(h, headersFor(rules, pathname));
     h['Cache-Control'] = 'no-store';                      // tests must always see current files (the _headers caching is checked by Harbor)
     res.writeHead(200, h);
     fs.createReadStream(file).pipe(res);
