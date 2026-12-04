@@ -272,7 +272,6 @@ async function save() {
     const rec = await dbCall(() => savePalette(record, photo.thumb), TIMEOUTS.saveMs, 'SAVE_TIMEOUT');
     setResult({ saveStatus: 'saved', id: rec.id, name: rec.name });
     library.markLibraryDirty();
-  store.set({ settings: { ...DEFAULT_SETTINGS } });
     showToast({ text: COPY.saved, ms: TIMEOUTS.toastLongMs, action: { label: 'View', id: 'toast-view', onClick: () => go('#/library', { focus: true, focusId: rec.id }) } });
     announce(COPY.saved);
     if (!store.get().settings.persistAsked) requestPersist().then(() => store.set({ settings: { ...store.get().settings, persistAsked: true } }), () => {});
@@ -476,7 +475,7 @@ function afterReset() {
 function scheduleRender() {
   if (scheduleRender.q) return;
   scheduleRender.q = true;
-  queueMicrotask(() => { scheduleRender.q = false; const s = store.get(); if (s.result) renderResult(s, resultUi); });
+  queueMicrotask(() => { scheduleRender.q = false; renderResult(store.get(), resultUi); });
 }
 const resultUi = {
   ...resultHandlers,

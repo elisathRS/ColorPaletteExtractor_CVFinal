@@ -15,6 +15,7 @@ async function bigPhoto(page, w, h) {          // a noisy 12 MP JPEG generated i
 }
 
 test.describe('main-thread budget', () => {
+  test.describe.configure({ mode: 'serial' });   // also holds if someone runs it with --project=chromium style filters or more files are added
   test.setTimeout(180_000);
   for (const [label, file] of [['sunset.jpg', () => A.SAMPLE('sunset.jpg')], ['four-colors.png', () => A.FIXTURE], ['12 MP photo (4000x3000)', null]]) {
     test(`no long task > 200 ms while extracting ${label}`, async ({ page }) => {

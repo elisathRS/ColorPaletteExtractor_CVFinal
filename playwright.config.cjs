@@ -25,11 +25,20 @@ module.exports = defineConfig({
     timeout: 30_000,
   },
   projects: [
-    { name: 'chromium', testIgnore: /webcam\.spec\.cjs/, use: { ...devices['Desktop Chrome'] } },
+    { name: 'chromium', testIgnore: /(webcam|main-thread)\.spec\.cjs/, use: { ...devices['Desktop Chrome'] } },
     {
       // Fake camera: Chromium generates a test pattern; the fake UI auto-accepts the permission prompt.
       name: 'webcam', testMatch: /webcam\.spec\.cjs/,
       use: { ...devices['Desktop Chrome'], launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] }, permissions: ['camera'] },
+    },
+    {
+      // Timing budget (no main-thread long task > 200 ms). It runs ALONE, after every other project has finished, in one worker:
+      // under 4 parallel Chromiums the 12 MP decode measured 213-243 ms vs 129-153 ms alone, which is CPU contention, not a regression.
+      // The 200 ms budget is unchanged, so a real regression still fails here. If chromium/webcam fail, this project is skipped
+      // (Playwright rule for dependencies); run it on its own with: npx playwright test --project=budgets --no-deps --trace off
+      name: 'budgets', testMatch: /main-thread\.spec\.cjs/, dependencies: ['chromium', 'webcam'],
+      fullyParallel: false,   // with one file, that means one worker, tests one after another
+      use: { ...devices['Desktop Chrome'] },
     },
   ],
 });

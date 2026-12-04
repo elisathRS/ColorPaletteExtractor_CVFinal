@@ -10,9 +10,19 @@ const memo = { colors: undefined, url: undefined, saved: undefined };
 
 const setAria = (node, disabled) => node.setAttribute('aria-disabled', String(!!disabled));
 
+/** No result: drop the photo (src) and the swatches so nothing stays decoded in the hidden view. */
+function resetView() {
+  const img = $('result-photo');
+  img.removeAttribute('src'); img.hidden = true;
+  $('result-figure').hidden = true;
+  clear($('result-placeholder'));
+  const list = $('palette-list'); clear(list); list.hidden = true;
+  memo.colors = undefined; memo.url = undefined; memo.saved = undefined;
+}
+
 export function renderResult(s, h) {
   const r = s.result, view = $('view-result');
-  if (!r) return;
+  if (!r) { resetView(); return; }
   const saved = r.mode === 'saved';
   view.dataset.mode = r.mode;
   const phase = s.job.phase, busy = phase === 'decoding' || phase === 'waiting-engine' || phase === 'extracting';
