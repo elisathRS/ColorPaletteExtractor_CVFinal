@@ -293,6 +293,55 @@ Notes:
 - k-means has a random start. For reproducible results, use more `attempts`, or pass
   `KMEANS_USE_INITIAL_LABELS` with deterministic labels.
 
+### 5.1 Shipped pipeline: `public/worker/extract-palette.js` + `color-convert.js` (2026-12-04)
+
+The app's implementation of §5. Contract: `docs/handoff-log.md` row 4. Both files are classic scripts that `cv.worker.js`
+loads with `importScripts` after opencv.js. They define `self.extractPalette`, `self.lab8ToRgb`, `self.rgbToHex` (and the helper `self.clamp255`).
+
+```
+extractPalette(rgba: Uint8ClampedArray, width, height, { k=6, colorSpace='lab', attempts=3, alphaThreshold=128 }, onStage?)
+  -> { colors: [{ rgb:[r,g,b], hex:'#RRGGBB', share }], compactness, sampled }   // share desc, ties by hex; plain arrays
+  throws Error{ code: 'BAD_INPUT' | 'KMEANS_FAILED' | 'OOM' | 'NOT_READY', message }
+```
+
+| Step | What the code does | Why |
+|---|---|---|
+| Validate | Integer `width`/`height` > 0, `rgba.length === w*h*4`, byte-sized view (an `ArrayBuffer` is also accepted). `k`, `attempts`, `alphaThreshold` must be finite numbers if given, and are rounded then clamped to 2–12 / 1–5 / 0–255. `colorSpace` ∈ `lab`, `rgb`. Otherwise `BAD_INPUT`. | 00 §5.3 error codes, §7 clamps |
+| Load | `cv.matFromImageData({ data, width, height })`. It only reads those three fields, so no `ImageData` is needed. | RGBA, never `imread` |
+| Guard | If the long side is > 400: `cv.resize(..., INTER_AREA)` to a 400 px long side. | 05-resizing |
+| Alpha | Builds a JS mask of the pixels with alpha ≥ `alphaThreshold`. If none are left, `BAD_INPUT`. | color-science skill |
+| Color space | `COLOR_RGBA2RGB`. For `lab`: `convertTo(CV_32FC3, 1/255)` → `COLOR_RGB2Lab` gives **float** Lab (L 0..100, a/b ≈ ±127). | see below |
+| Samples | `new cv.Mat(n, 3, CV_32F)` + `data32F.set(...)` (packed in JS when some pixels were dropped). | no `Mat.reshape` |
+| k-means | `kEff = min(k, n)`. `cv.kmeans(samples, kEff, labels, TermCriteria(EPS+MAX_ITER = 3, 20, 1.0), attempts, KMEANS_PP_CENTERS, centers)`. | 06-kmeans |
+| Read out | `labels.data32S.slice()` and `Array.from(centers.data32F)` right after kmeans. Empty clusters are dropped. Lab centers → `lab8ToRgb(L*255/100, a+128, b+128)`. RGB centers are rounded and clamped. | stale views |
+| Cleanup | Every Mat is tracked and deleted in `finally`. Each `delete` is in its own try, so a failing delete never hides the original error. | wasm-memory skill |
+
+**Why float Lab, not 8-bit Lab, for clustering.** 8-bit Lab stores `L*255/100` but `a+128`, `b+128`. Euclidean distance in
+8-bit Lab therefore weighs lightness **2.55×** more than a/b, which isn't perceptual. It also quantizes: OpenCV's own 8U
+RGB→Lab→RGB round trip is off by up to **6** per channel on saturated colors (measured with the test below). Float Lab is true CIE Lab,
+so compactness is in ΔE76² units, the same metric as the color-science near-duplicate rule. `lab8ToRgb` keeps the contract's 8-bit-scaled
+signature but converts through `CV_32FC3` → `COLOR_Lab2RGB`. On integer input it matches OpenCV's 8U `Lab2RGB` within ±1, and fractional input is not rounded twice.
+
+**Verified by running (Node 22, official 4.13.0 build, `tests/unit/extract-palette.node.test.cjs`, 46 checks):**
+- OpenCV C++ exceptions arrive as a **number** (a pointer). `cv.exceptionFromPtr(n).msg` gives `"OpenCV(4.13.0) …: error: (-15:Bad number of channels) …"`.
+  These are mapped to `KMEANS_FAILED`. `WebAssembly.RuntimeError` and messages matching `Cannot enlarge memory|Aborted(|bad_alloc|Insufficient memory`
+  are mapped to `OOM` (the worker must be respawned).
+- **`cv.kmeans` with K > N throws** `(-2) kmeans.cpp:251`, which is why `kEff = min(k, n)`.
+- **A 1-row samples Mat is read as `cols` one-dimensional samples** (kmeans.cpp: `N = rows > 1 ? rows : cols`). With one usable pixel,
+  the 1×3 Mat became 3 samples. The code skips k-means when `n === 1` and returns that pixel with `share: 1`.
+- Each `mat.data32F` access returns a new view (`m.data32F !== m.data32F`). Views are read after the last allocation and before the next one.
+- Known answer: 4 flat blocks, k=4 → exact colors (error 0) and shares 0.250 in both `lab` and `rgb`. A 40/30/20/10 split comes back in that order.
+  An 800×600 input is downscaled to 400×300 (`sampled = 120000`).
+- Leak test: 50 runs on 400×300, alternating lab/rgb, plus failure paths. `HEAPU8.length` stays at 134,217,728. A probe `Mat` allocated before and
+  after the runs lands at the **same address**. One leaked 200×150 Mat moves that address, so this check catches leaks far smaller than a heap growth step.
+- Timing (Node, this container): 200×150, lab, k=6, attempts=3, median **37 ms**. 400×300, median **96 ms**.
+
+**Known behavior (not merged by design):** when an image has fewer distinct colors than `k`, k-means++ can return identical centers that
+each hold part of the pixels. The verified case is 2 colors with k=6, which gives 6 swatches with only 2 distinct HEX values. The color-science rule says to show
+a hint rather than merge silently. That decision belongs to Alex (color quality).
+
+Run: `OPENCV_JS=/path/to/opencv.js node tests/unit/extract-palette.node.test.cjs` (prints `SKIP` and exits 0 if `OPENCV_JS` is unset).
+
 ## 6. Performance guidance for this build
 
 - Single-threaded, no SIMD → cost ≈ O(N · K · iterations · attempts). A 12 MP phone photo is

@@ -1,0 +1,39 @@
+# Tests (Vera)
+
+```bash
+npm install                      # dev deps only; never run `playwright install` (Chromium is pre-installed)
+npm run test:unit                # node --test "tests/unit/*.test.mjs"
+npm run test:e2e                 # npx playwright test --trace off  (starts http-server on :8080, serves public/)
+npm test                         # both
+npx playwright test --trace off --list
+```
+Rules: serve over HTTP (never `file://`), fresh context per test, no `waitForTimeout`, no loosened tolerances. k-means is random: match
+each expected color to its nearest result. `--trace off` unless debugging one failure.
+
+## Layout
+| Path | What |
+|---|---|
+| `unit/protocol-parity.test.mjs` | `js/compute/protocol.js` (ESM) vs `worker/protocol.js` (classic, run in `node:vm` with a `self` shim): same names, same values |
+| `unit/color-format.test.mjs` | Alex's HEX/contrast tests |
+| `e2e/engine.spec.cjs` | Engine only (no UI): known-answer k-means, 50-run heap plateau, watchdog respawn, restart |
+| `e2e/helpers/engine.cjs` | **All CvClient API calls live here.** Adjust only this file if Forge's API differs |
+| `fixtures/four-colors.{png,json}` | Alex's known answer (k=4, +-4 per channel, share 0.25 +- 0.02) |
+
+### Assumed CvClient API (verify after Forge's hand-off)
+`new CvClient({ readyTimeoutMs, extractTimeoutMs, pingTimeoutMs })` (named export `CvClient` or default), `ready()` (also resolves again after a
+respawn), `extract(imageData, params)` -> `{colors, compactness, sampled, ms}`, `info()` -> `{build, heapBytes}`, `restart()`.
+A timeout must reject `extract` and respawn the worker. Pages used are `/samples/README.md` (a blank page on the server origin).
+Heap plateau threshold: 32 MiB (one growth step); the test prints before/after `heapBytes`.
+
+## Wave-3 UI specs (need `index.html`, Loom)
+| Spec | Plan |
+|---|---|
+| `smoke-kmeans.spec.cjs` | `setInputFiles` four-colors.png, k=4; `cv-ready` within 30 s; swatches match fixture; live region says "Palette ready" |
+| `persistence.spec.cjs` | save, `page.reload()`, library lists the palette with same colors and a thumbnail; also check one `readwrite` tx via IDB inspection in `page.evaluate` |
+| `blocked-upgrade.spec.cjs` | two pages, one context. Page B opens `palette-extractor` v2 via `evaluate`; page A must close (`versionchange`) and show "reload"; force `blocked` by a raw connection without handler and assert the blocked message, no hang |
+| `quota.spec.cjs` | CDP `Storage.overrideQuotaForOrigin` to a few KB (see `knowledge/qa-test-engineer/examples/03-quota-cdp`), save a palette, assert "Storage full" message. Assert on the failed save, not `estimate()` (it ignores the override) |
+| `a11y.spec.cjs` | `@axe-core/playwright` is installed (4.11.0, installs from npm fine): `new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag22aa']).analyze()` on empty, result and error states; plus Tab-only flow upload -> extract -> copy HEX -> save |
+| `main-thread.spec.cjs` | `PerformanceObserver({type:'longtask',buffered:true})` around an extraction; none > 200 ms (also report > 50 ms) |
+| `webcam.spec.cjs` | launch option `--use-fake-device-for-media-stream --use-fake-ui-for-media-stream`, `grantPermissions(['camera'])`; capture, assert tracks stopped (`readyState==='ended'`). Denied case: no permission -> text message, no infinite spinner |
+| `recovery.spec.cjs` | Repair screen: restart engine, export, reset library; engine 404 (route opencv.js to 404) shows error + Retry within timeout |
+| `leak` / budgets via UI | extraction < 1 s at 200 px, `heapBytes` plateau after 50 UI runs |

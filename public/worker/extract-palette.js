@@ -158,6 +158,19 @@
       samples.data32F.set(packed || (useLab ? space.data32F : space.data));
       safeStage(onStage, 'preprocessed');
 
+      // A single usable pixel: cv.kmeans reads a 1-row Mat as `cols` 1-D samples (kmeans.cpp:
+      // N = rows > 1 ? rows : cols), so it would cluster 3 scalars. The answer is the pixel itself.
+      if (n === 1) {
+        const v = useLab ? space.data32F : space.data;
+        let i = 0; while (!keep[i]) i++;
+        const x = v[i * 3], y = v[i * 3 + 1], z = v[i * 3 + 2];
+        safeStage(onStage, 'clustering');
+        const triplet = useLab
+          ? root.lab8ToRgb(x * 255 / 100, y + 128, z + 128)
+          : [root.clamp255(x), root.clamp255(y), root.clamp255(z)];
+        return { colors: [{ rgb: triplet, hex: root.rgbToHex(triplet), share: 1 }], compactness: 0, sampled: 1 };
+      }
+
       // 6) k-means++ with EPS + MAX_ITER.
       const kEff = Math.min(p.k, n);
       const labels = track(new cv.Mat());

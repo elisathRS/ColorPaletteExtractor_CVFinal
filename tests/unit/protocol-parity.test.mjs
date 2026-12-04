@@ -17,7 +17,8 @@ function need(file) {
 }
 
 // Plain data only: functions are compared by name (their source may legitimately differ between module and classic syntax).
-const plain = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => typeof v !== 'function'));
+// JSON round trip: objects made inside node:vm have another realm's Object.prototype, which strict deepEqual would reject.
+const plain = (o) => JSON.parse(JSON.stringify(Object.fromEntries(Object.entries(o).filter(([, v]) => typeof v !== 'function'))));
 const fnNames = (o) => Object.entries(o).filter(([, v]) => typeof v === 'function').map(([k]) => k).sort();
 
 async function load() {
@@ -26,7 +27,9 @@ async function load() {
   const self = {};
   const ctx = vm.createContext({ self, globalThis: self, console });
   vm.runInContext(fs.readFileSync(classicPath, 'utf8'), ctx, { filename: classicPath });
-  return { esm: { ...esm }, classic: { ...self } };
+  const e = { ...esm };
+  delete e.default; // `export default X` is an alias of a named export, not a separate constant
+  return { esm: e, classic: { ...self } };
 }
 
 test('both protocol files exist and export something', async () => {

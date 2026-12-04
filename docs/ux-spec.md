@@ -1,0 +1,453 @@
+# UX spec: Color Palette Extractor
+
+Owner: Wren (UX). Readers: Loom builds from this file, Sable styles it, Vera tests it (ids, copy and a11y rules below are the test targets).
+Sources: `docs/00-architecture.md` §4, §5.5, §7 · `docs/05-troubleshooting-hangs-devtools.md` §2, §3 · `knowledge/ux-designer-apple-hig/` (HIG notes and
+`examples/01-state-inventory/states.json`, `examples/02-delete-with-undo`). Frozen interfaces (protocol, DB schema, token names, color object) are not
+changed here.
+
+Design stance: picture the worst moment first (camera denied, disk full, a slow phone, a second tab open), then design the happy path on top of it.
+One primary action per screen. Defaults that work (k = 6, Lab, 200 px, 3 attempts). Advanced options live in the Settings sheet.
+
+## 1. The primary flow
+
+Three taps for the common case: **Choose photo** → pick a file → **Save to library**. There is no separate "Extract" step. Choosing a photo starts
+extraction with the saved defaults, and the name field is pre-filled so Save works with one tap.
+
+```
+ #view-start ──Choose photo / drop a photo──▶ (reading photo) ─▶ (finding colors) ─▶ #view-result [unsaved]
+     │                                                                                   │  │
+     └──Use camera──▶ #view-camera ──Take photo──▶ (reading photo) ─▶ …                  │  ├─ Update palette (other k, same photo, optional)
+                                                                                         │  ├─ Copy HEX / RGB / all
+                                                                                         │  └─ Save to library (primary, explicit)
+                                                                                         ▼
+                                                                    #view-library ◀── toast "Saved to library"  [View]
+                                                                       │  grid of tiles: open · favorite · rename · delete (Undo)
+                                                                       └─ Export · Import   (and #sheet-repair → Export / Reset)
+```
+
+Rules:
+1. **Explicit save, not auto-save** (00 §4.2). Extraction never writes to the library. The `history` store logs `extract` events as the schema defines; that is
+   not user-visible.
+2. If the engine is still loading when a photo is chosen, the photo appears at once, the status reads "Preparing color engine…", and extraction starts by
+   itself when the engine is ready (same 30 s limit). Browsing the library never waits for the engine.
+3. Leaving an unsaved result (Library tab, "Choose another photo", closing the tab) never shows a confirmation alert. The unsaved palette is cheap to
+   recreate. Instead, the result view keeps Save visible, and the tab bar shows nothing special. (HIG: no alerts for common, recoverable actions.)
+4. **Update palette** (re-run with a different number of colors) reuses the prepared photo that is still in memory. It is a secondary button next to a
+   "Colors" stepper (2 to 12). It changes the number for this photo only and does not change the Settings default.
+5. Default palette name: the file name without its extension (max 60 characters), or "Camera photo, 4 Dec 2026" for the camera. The user can edit it before
+   saving or rename it later.
+6. The original photo is never stored. Only the palette record and a small preview (thumbnail) are saved.
+
+## 2. Views, regions and stable ids
+
+Loom must use these ids exactly. Vera targets them. One page (`index.html`) with views toggled by the `hidden` attribute; the hash gives deep links and
+the Back button (`#/extract`, `#/library`, `#/palette/<id>`, `#/camera`). No server rewrite is involved.
+
+### 2.1 Navigation model
+- **Top toolbar** (`#toolbar`, glass, sticky, `<header>` containing `<nav aria-label="Main">`):
+  - Tabs: `#nav-extract` ("Extract") and `#nav-library` ("Library"). They are links/buttons with `aria-current="page"` on the active one. Not an
+    ARIA `tablist` (the content is separate views, not panels in one widget).
+  - `#btn-settings` ("Settings", opens `#sheet-settings`), `#btn-repair` ("Repair", opens `#sheet-repair`). Both are always reachable, including while
+    the engine or the library is broken.
+- **Footer** (`#footer`): privacy line, links to `how-it-works.html` ("How it works") and `resources.html` ("Resources").
+- **Camera** is a full-screen view, not a sheet (HIG: sheets are for simple tasks).
+- **Sheets** are `<dialog>`: Settings and Repair. Small confirmations (rename, reset) are `<dialog>` alerts.
+- Skip link first in the DOM: `#skip-link` → `#main` ("Skip to content").
+
+### 2.2 Id list
+
+| Id | What | Notes |
+|---|---|---|
+| `#app` | Root | |
+| `#skip-link` | "Skip to content" | First tab stop |
+| `#toolbar`, `#nav-extract`, `#nav-library`, `#btn-settings`, `#btn-repair` | Top toolbar | See 2.1 |
+| `#banner-region` | Region for persistent banners (`role="region"` with `aria-label="App status"`) | Holds `#banner-engine` and `#banner-db`; each banner has a message, buttons, and is removed when resolved |
+| `#banner-engine` | Engine loading / failed / offline / restarting | Inline under the toolbar |
+| `#banner-db` | Library blocked / outdated / can't open | |
+| `#main` | `<main>` | Contains exactly one visible view |
+| `#view-start` | Home: choose photo, camera, drop zone | `h1` `#start-title` |
+| `#drop-zone` | The drop target (the whole start card) | Not a tab stop. The buttons inside are |
+| `#btn-choose-photo` | Primary button. Opens the file picker | |
+| `#file-input` | `<input type="file" accept="image/*">` | Visually hidden, not `display:none`, triggered by the button. Also the target for the "Choose another photo" buttons |
+| `#btn-use-camera` | Secondary button | |
+| `#camera-purpose` | The line under the camera button | `aria-describedby` of `#btn-use-camera` |
+| `#start-message` | Inline message area on the start view (unsupported file, camera problems) | |
+| `#view-camera` | Full-screen camera | `h1` "Camera" |
+| `#camera-preview` | `<video>` (muted, `playsinline`) | |
+| `#btn-capture` | "Take photo" (primary) | |
+| `#btn-camera-cancel` | "Cancel" | Esc does the same |
+| `#camera-message` | Permission and device problems, with actions | |
+| `#view-result` | Result of an extraction (mode `unsaved`) and a saved palette (mode `saved`, `#/palette/<id>`) | `h1` `#result-title` is the palette name in saved mode and "Your palette" in unsaved mode. `data-mode="unsaved\|saved"` |
+| `#result-photo` | The photo (solid, true color, never tinted) | `alt` = "Your photo". In saved mode with no preview: placeholder (see 2.4) |
+| `#result-status` | Inline status next to the palette ("Finding colors…", "6 colors found", errors) | Mirrors the live region text |
+| `#palette-list` | `<ul>` of swatches | `aria-label="Palette, 6 colors"` |
+| `.swatch` (one `<li>` each) | Swatch component. See 2.3 | `data-index`, `data-hex` |
+| `#btn-copy-all` | "Copy all" (copies HEX list) | |
+| `#field-name`, `#input-name` | Palette name (label "Name") | Unsaved mode only; saved mode uses Rename |
+| `#stepper-k`, `#btn-update` | "Colors" stepper and "Update palette" | |
+| `#btn-save` | "Save to library" (primary, unsaved mode) | Becomes "Saved" (`aria-disabled="true"`, stays focusable) after success |
+| `#btn-new-photo` | "Choose another photo" | Becomes the primary button after saving |
+| `#btn-result-favorite`, `#btn-result-rename`, `#btn-result-delete` | Saved-mode actions | Same behavior as library tile actions |
+| `#view-library` | The library | `h1` `#library-title` |
+| `#library-note` | "Your library lives only in this browser on this device…" | Always visible, not dismissible |
+| `#library-count` | "12 palettes" | |
+| `#filter-favorites` | Toggle "Favorites only" | `aria-pressed` |
+| `#library-grid` | `<ul>` of tiles | |
+| `.tile` (one `<li>` each) | Library tile | `data-id`. Buttons: open, favorite (`aria-pressed`), rename, delete |
+| `#library-empty` | Empty library card | Buttons "Choose photo", "Use camera" |
+| `#library-loading` | "Loading library…" | |
+| `#btn-export`, `#btn-import`, `#input-import` | Export and Import (the file input is hidden like `#file-input`, accepts `.json`) | |
+| `#toast-region` | Container for one toast | `#toast` inside it; Undo button `#toast-undo` |
+| `#status` | The one polite live region (`role="status"`, `aria-live="polite"`, `aria-atomic="true"`), visually hidden | Always in the DOM from first paint |
+| `#status-urgent` | The one assertive region (`role="alert"`), visually hidden | Rarely used. See 6.3 |
+| `#sheet-settings` | `<dialog>` Settings | Controls: `#set-k`, `#set-space`, `#set-size`, `#set-accuracy`, `#btn-settings-reset`, `#btn-settings-done` |
+| `#sheet-repair` | `<dialog>` Repair | See section 4. Ids: `#repair-engine`, `#btn-restart-engine`, `#repair-library`, `#btn-repair-export`, `#repair-storage`, `#btn-open-reset`, `#repair-details`, `#btn-repair-close` |
+| `#dialog-rename` | `<dialog>` Rename | `#input-rename`, `#btn-rename-save`, `#btn-rename-cancel` |
+| `#dialog-reset` | `<dialog>` Reset library (two steps) | `data-step="1\|2"`, `#btn-reset-export`, `#btn-reset-continue`, `#btn-reset-confirm`, `#btn-reset-cancel` |
+| `#page-how` | `how-it-works.html` root (`<main id="page-how">`) | Section 7 |
+| `#page-resources` | `resources.html` root (`<main id="page-resources">`) | Section 8 |
+
+### 2.3 Swatch (one component on the result, the library tile and the saved view)
+Anatomy: a solid color chip (true color, no blur, no tint, no opacity), the HEX text, RGB text, share bar and share %. Text color on the chip is chosen
+automatically (black or white) by Alex's contrast helper, never lower than 4.5:1.
+- Chip is a `<button class="swatch-copy">`. A click or Enter or Space copies HEX. Accessible name: see 6.4. `aria-describedby` points to the hidden hint
+  "Copies the HEX code".
+- A second button "Copy RGB" per swatch (`aria-label="Copy RGB for color 1"`) is the keyboard and touch equivalent of Apple's long-press. No
+  long-press-only feature exists.
+- Visible text always shows: `#E76F51`, `rgb(231, 111, 81)`, `31%` (rounded to whole numbers; under 1% shows "<1%"). The share bar is decoration (`aria-hidden`).
+- States: default, hover, focus-visible, copied (the HEX label briefly reads "Copied" for 1.5 s; the toast and live region also say it).
+- The palette list is ordered by share, largest first (color object contract).
+- Library tiles use a **palette strip** with proportional widths and the same names, not full swatches.
+
+### 2.4 Library tile
+Preview thumbnail (or a placeholder with the palette strip only, for imported palettes that have no preview), palette strip, name, date ("4 Dec 2026"),
+then three buttons: Favorite (toggle, `aria-pressed`, name `Favorite “Sunset”`), Rename (`Rename “Sunset”`), Delete (`Delete “Sunset”`). The tile's main
+button (name, e.g. `Sunset, 6 colors, saved 4 Dec 2026`) opens `#/palette/<id>`. Newest first; the first 50 load, then "Show more" at the end of
+the list.
+
+## 3. State inventory
+
+Conventions: **T** = title or message (exact), **B** = body, **Btn** = button labels (first is the primary). Copy uses curly quotes and apostrophes
+(’ “ ”) and the ellipsis character (…) exactly as written. "Announce" is the text sent to `#status` (polite) unless the row says assertive. A dash means
+none. Every waiting state has a timeout and a next state, every error and blocked state has at least one action, and no waiting state blocks the
+rest of the UI. This mirrors `states.json`; differences are listed in 3.9.
+
+### 3.1 Engine (color engine = OpenCV in a worker, never named in copy)
+
+| id | kind | Trigger | User sees (where) | Copy | Recovery | Timeout → next | Announce |
+|---|---|---|---|---|---|---|---|
+| `engine-loading` | waiting | App start, or Try again | Small inline status in `#banner-engine`, under the toolbar. The rest of the app works | T: Preparing color engine… | None needed. Library browsing and choosing a photo still work | 30 s → `engine-failed` (or `engine-offline` if the browser says it is offline) | Preparing color engine |
+| `engine-ready` | idle | `cv-ready` | Banner disappears. No message (quiet success). If a photo was waiting, `extracting` starts | – | – | – | – |
+| `engine-failed` | error | `cv-error` or the 30 s limit | Banner with buttons | T: The color engine didn’t start. Try again, or open Repair. · Btn: Try again, Open Repair | Try again re-creates the engine and goes back to `engine-loading`. Open Repair opens `#sheet-repair` | – | The color engine didn’t start |
+| `engine-offline` | error | Engine load fails and `navigator.onLine` is false | Banner | T: You’re offline, so the color engine can’t load. Connect to the internet and try again. · Btn: Try again | Try again | – | You’re offline. The color engine can’t load |
+| `engine-restarting` | waiting | Restart engine (Repair), or auto-restart after an extraction timeout or a memory error | Inline status in the Repair sheet, or the banner if the sheet is closed | T: Restarting color engine… | – | 30 s → `engine-failed` | Restarting color engine |
+| `engine-restarted` | success | `cv-ready` after a restart that the user asked for | Toast, 3 s | T: Color engine restarted | – | – | Color engine restarted |
+
+### 3.2 Photo and extraction
+
+| id | kind | Trigger | User sees (where) | Copy | Recovery | Timeout → next | Announce |
+|---|---|---|---|---|---|---|---|
+| `empty-library` | idle | Library has no palettes | `#library-empty` card. The same text is the tip on the start view's empty state (no onboarding flow) | T: Choose a photo to extract its colors · B: Palettes you save appear here. Your library lives only in this browser on this device. · Btn: Choose photo, Use camera | The two buttons | – | – |
+| `unsupported-file` | error | The file is not `image/*`, or it is over 30 MB | `#start-message` under the drop zone (inline, close to the problem; not a toast, because the user needs time to read it) | Not an image: T: This file isn’t a photo. Choose a JPEG, PNG or WebP image. · Too large: T: This photo is larger than 30 MB. Choose a smaller one. · Btn: Choose another photo | Opens the picker again | – | This file isn’t a photo (or: This photo is too large) |
+| `decoding` | waiting | A valid file or a camera frame is being read and shrunk | The photo area shows the photo as soon as it can, with an inline status | T: Reading photo… | – | 10 s → `decode-failed` | Reading photo |
+| `decode-failed` | error | `createImageBitmap` rejects, or 10 s | Photo area | T: Can’t read this photo. Try a JPEG, PNG or WebP image. · Btn: Choose another photo | New photo | – | Can’t read this photo |
+| `extracting` | waiting | Job sent to the engine (auto after a photo, or Update palette) | `#result-status` beside the palette area, indeterminate indicator. The photo stays visible. Choose another photo and Settings stay enabled; Save is disabled | T: Finding colors… | A new photo or Update cancels the wait (the engine is restarted behind the scenes if needed) | 20 s (scales with the image size) → `extract-timeout` | Finding colors |
+| `extract-timeout` | error | 20 s without a result. The engine is restarted automatically | `#result-status` in the palette area. The photo stays | T: This took too long. Try fewer colors or a smaller size. · Btn: Try again, Settings | Try again repeats the job. Settings opens `#sheet-settings` focused on Image size | – | Extraction took too long |
+| `extract-error` | error | Engine returns `error` (`BAD_INPUT`, `KMEANS_FAILED`, `OOM`, `PROTOCOL`) | `#result-status` | T: Couldn’t find colors in this photo. Try another photo or fewer colors. · Btn: Try again, Choose another photo | As the buttons say | – | Couldn’t find colors in this photo |
+| `palette-ready` | success | `result` received | `#palette-list` filled. Focus moves to `#result-title` (see 6.2). Save becomes enabled | T: 6 colors found (use "1 color found" if singular) · Btn: Save to library, Copy all, Update palette | Optional re-run | – | Palette ready, 6 colors |
+
+If the photo has fewer distinct colors than the number requested, show the colors that exist and add under the list: "This photo has only 4 main colors."
+(no error).
+
+### 3.3 Saving and the library
+
+| id | kind | Trigger | User sees (where) | Copy | Recovery | Timeout → next | Announce |
+|---|---|---|---|---|---|---|---|
+| `saving` | waiting | Save tapped | The Save button shows "Saving…" and is `aria-disabled`. Nothing else blocks | T: Saving… | – | 10 s → `save-error` | Saving |
+| `saved` | success | Transaction complete | Toast with View. Save button becomes "Saved"; "Choose another photo" becomes primary | T: Saved to library · Btn: View | View opens `#view-library` with the new tile focused | – | Saved to library |
+| `save-error` | error | Any save problem other than quota (rare) | Inline under the Save button. The palette stays on screen | T: Couldn’t save this palette. Try again. · Btn: Try again, Open Repair | Try again | – | Couldn’t save this palette (assertive) |
+| `storage-full` | error | `QuotaExceededError` on save or import | Inline under the Save button (palette stays on screen), plus an estimate line when known: "Using 4.8 MB of 5 MB." | T: Storage is full. Export your library or delete old palettes, then save again. · Btn: Export, Open library | Export downloads the backup. Open library lets the user delete old palettes, then come back and save (the unsaved palette is kept in memory while the app stays open) | – | Storage is full (assertive) |
+| `library-loading` | waiting | App start, opening the DB | `#library-loading` in the library view. Extraction is not blocked | T: Loading library… | – | 10 s → `db-open-failed` | – (not announced; fast in practice) |
+| `library-list` | idle | Palettes exist | Tile grid, count, the "lives only in this browser" note | T (note): Your library lives only in this browser on this device. Clearing site data or using a private window removes it. Export a backup now and then. · count: 12 palettes (1 palette) | – | – | – |
+| `db-open-failed` | error | Open throws (private mode, storage blocked, unknown error) or 10 s | `#banner-db`. Extraction still works. Save is `aria-disabled` with the hint "Saving isn’t available right now." | T: The library can’t open. This can happen in a private window or when the browser blocks storage. You can still find colors. · Btn: Try again, Open Repair | Try again re-opens. Repair can export what exists and reset | – | The library can’t open (assertive) |
+| `db-blocked` | blocked | `onblocked` during an upgrade | `#banner-db` | T: Close other tabs of this app to finish updating. · Btn: Try again | Close the other tabs, then Try again. The upgrade continues by itself once they close | 10 s → `repair` | Close other tabs to finish updating |
+| `db-outdated` | blocked | `onversionchange` (another tab upgraded; this tab closed its connection) | `#banner-db` | T: This app was updated in another tab. Reload to keep working. · Btn: Reload | Reload | – | Reload to keep working |
+| `db-version-error` | blocked | `VersionError` (this tab runs an older copy) | `#banner-db` | T: A newer version of this app is available. Reload to get it. · Btn: Reload | Reload | – | A newer version is available. Reload to get it |
+| `repair` | error | `db-blocked` timed out, or the DB stays broken | `#banner-db` text changes. The sheet does **not** open by itself (no alert on launch) | Banner T: The library can’t open. Open Repair to export what you can or reset the library. · Btn: Open Repair. Sheet intro (when opened): The library can’t open. Export what you can, then reset the library. | Repair sheet, section 4 | – | The library can’t open |
+
+### 3.4 Delete, undo, rename, favorite, copy
+
+| id | kind | Trigger | User sees (where) | Copy | Recovery | Timeout → next | Announce |
+|---|---|---|---|---|---|---|---|
+| `deleted` | success | Delete on a tile or the saved view. **No confirmation alert** (common and undoable) | The tile disappears at once. Toast. Focus moves to the next tile's open button (else the previous, else `#toast-undo`) | T: Deleted “Sunset” · Btn: Undo | Undo button, or Ctrl/⌘+Z while the toast is visible | 6 s → the delete is committed to the database and the toast closes. The timer pauses while the toast has hover or focus. A second delete commits the first | Deleted Sunset. Undo available |
+| `restored` | success | Undo | The tile returns to its original position, scrolls into view and gets focus | T: Restored “Sunset” | – | – | Restored Sunset |
+| `renaming` | idle | Rename tapped | `#dialog-rename` with one field, prefilled and selected. Cancel / Save | T: Rename palette · field label: Name · Btn: Save, Cancel | Cancel or Esc closes with no change | – | – |
+| `rename-empty` | error | Save with an empty name | Inline under the field, `aria-describedby` and `aria-invalid="true"`, focus stays in the field | T: Enter a name for this palette. | Type a name | – | Enter a name for this palette |
+| `renamed` | success | Rename saved | Dialog closes, focus returns to that tile's Rename button | T: Renamed to “Forest” (toast, 3 s) | – | – | Renamed to Forest |
+| `favorite-on` / `favorite-off` | success | Favorite toggled | Button state flips (`aria-pressed`) | – (visual only) | Toggle again | – | Added “Sunset” to favorites / Removed “Sunset” from favorites |
+| `copied` | success | Swatch or Copy HEX | Swatch label reads "Copied" for 1.5 s, toast | T: Copied #E76F51 (toast, 2 s) | – | – | Copied #E76F51 |
+| `copied-rgb` | success | Copy RGB | Toast, 2 s | T: Copied rgb(231, 111, 81) | – | – | Copied rgb(231, 111, 81) |
+| `copied-all` | success | Copy all | Toast, 2 s | T: Copied 6 colors | – | – | Copied 6 colors |
+| `copy-error` | error | Clipboard write rejected | Toast, 5 s. The HEX text stays selectable | T: Couldn’t copy. Select the code and copy it yourself. | Select the text | – | Couldn’t copy |
+
+### 3.5 Export and import
+
+| id | kind | Trigger | User sees (where) | Copy | Recovery | Timeout → next | Announce |
+|---|---|---|---|---|---|---|---|
+| `export-empty` | idle | Library has no palettes | Export is `aria-disabled` with a hint | T: Nothing to export yet. | Save a palette first | – | – |
+| `exporting` | waiting | Export tapped | Button shows "Exporting…" | T: Exporting… | – | 15 s → `export-error` | Exporting |
+| `export-done` | success | File handed to the browser's download | Toast, 6 s | T: Library exported · B: Saved as palettes-2026-12-04.json. Small preview pictures aren’t included. | – | – | Library exported, 12 palettes |
+| `export-error` | error | Export throws or 15 s | Inline under the buttons | T: Couldn’t export the library. Try again. · Btn: Try again, Open Repair | Try again | – | Couldn’t export the library |
+| `importing` | waiting | A file was chosen | Button shows "Importing…" | T: Importing… | – | 15 s → `import-failed` | Importing |
+| `import-done` | success | Import written | Toast 6 s. New tiles appear. Focus stays on Import | T: Imported 12 palettes (add "· 3 were already in your library" when some matched by id) | – | – | Imported 12 palettes |
+| `import-failed` | error | File isn't valid JSON, `schema` is missing or unknown, or 15 s | Inline | T: This file isn’t a palette backup. Choose a file you exported from this app. · newer schema: T: This backup is from a newer version of the app. Reload this page and try again. · Btn: Choose another file | New file | – | Can’t import this file |
+
+### 3.6 Camera
+
+The "Use camera" button is the only trigger for the permission prompt (HIG privacy: ask when the feature is used). The line under it is the purpose
+string: "The camera takes one photo to find its colors. It never leaves this device." (`#camera-purpose`).
+
+| id | kind | Trigger | User sees (where) | Copy | Recovery | Timeout → next | Announce |
+|---|---|---|---|---|---|---|---|
+| `camera-insecure` | blocked | Page loads where `navigator.mediaDevices` is missing (not HTTPS, or an embedded frame) | `#camera-purpose` is replaced by the message and `#btn-use-camera` is `aria-disabled` (explained, never silently dead) | T: The camera needs a secure page (https). Choose a photo instead. · Btn: Choose photo | Choose photo | – | – (static text on the page; if the disabled button is activated, announce the same text) |
+| `camera-asking` | waiting | Tap Use camera. Tracks are not started until the browser answers | `#view-camera` with `#camera-message` | T: Waiting for camera permission… · B: Allow camera access in the address bar. · Btn: Cancel | Cancel returns to the start view | 15 s → `camera-no-answer` | Waiting for camera permission |
+| `camera-ready` | success | Permission granted, video playing | Live preview, Take photo is the primary button | T: Point the camera at what you want to capture. · Btn: Take photo, Cancel | – | – | Camera is on. Press Take photo |
+| `camera-no-answer` | error | 15 s with no answer | `#camera-message` | T: The camera didn’t respond. Allow camera access in your browser’s address bar, or choose a photo instead. · Btn: Try again, Choose photo | Try again re-asks | – | The camera didn’t respond |
+| `camera-denied` | error | `NotAllowedError` | `#camera-message` (text, never only an icon) | T: Camera access is off. Turn it on in your browser’s site settings, or choose a photo instead. · Btn: Choose photo, Try again | Choose photo (file picker). Try again after changing the setting | – | Camera access is off |
+| `camera-none` | error | `NotFoundError` | `#camera-message` | T: No camera found. Connect a camera or choose a photo instead. · Btn: Choose photo, Try again | As the buttons say | – | No camera found |
+| `camera-busy` | error | `NotReadableError` | `#camera-message` | T: The camera is in use by another app. Close it, then try again, or choose a photo instead. · Btn: Try again, Choose photo | As the buttons say | – | The camera is in use by another app |
+| `camera-unavailable` | error | `OverconstrainedError`, `AbortError` or any other error | `#camera-message` | T: The camera can’t start. Choose a photo instead. · Btn: Choose photo, Try again | As the buttons say | – | The camera can’t start |
+
+Camera rules: after Take photo, stop every track at once (the camera light goes off), then run the normal `decoding` → `extracting` flow. Leaving the
+view by any route (Cancel, Esc, tab change, Back) also stops the tracks. Every camera error screen has "Choose photo", so a person without a camera
+still finishes the task.
+
+### 3.7 Repair, reset and storage
+
+| id | kind | Trigger | User sees (where) | Copy | Recovery | Timeout → next | Announce |
+|---|---|---|---|---|---|---|---|
+| `repair-open` | idle | `#btn-repair`, or Open Repair in a banner | `#sheet-repair` | See section 4 | – | – | – (dialog title is announced by the browser) |
+| `reset-step-1` | blocked | "Reset library…" in Repair | `#dialog-reset` step 1 (alert style). Default focus: Export first | T: Export your library first? · B: Resetting deletes all 12 saved palettes from this browser. This can’t be undone. · Btn: Export first, Continue, Cancel | Export first runs the export, then returns to this step. Cancel or Esc closes | – | Export your library first? |
+| `reset-step-2` | blocked | Continue | Same dialog, step 2. Default focus: Cancel (the safe choice). The destructive button is last and uses the danger style | T: Delete all 12 palettes? · B: This removes every saved palette and preview from this browser. This can’t be undone. · Btn: Cancel, Delete all palettes | Cancel | – | Delete all 12 palettes? |
+| `resetting` | waiting | Delete all palettes | Dialog shows "Deleting…" and the buttons are disabled | T: Deleting… | – | 10 s → `reset-blocked` | Deleting |
+| `reset-blocked` | error | `onblocked` on delete, or 10 s | Dialog, inline | T: Close other tabs of this app, then try again. · Btn: Try again, Cancel | Close the tabs, then Try again | – | Close other tabs, then try again |
+| `reset-done` | success | Database deleted and re-created | Dialog and Repair close. Start view or library shows `empty-library`. Toast | T: Library reset. It’s empty now. | – | – | Library reset. It’s empty now |
+| `reset-error` | error | Any other failure | Dialog inline | T: Couldn’t reset the library. Close other tabs and reload the page. · Btn: Reload, Cancel | Reload | – | Couldn’t reset the library |
+| `storage-unknown` | idle | `navigator.storage.estimate` missing | In Repair, storage row | T: Storage details aren’t available in this browser. | – | – | – |
+
+### 3.8 Timeout table (single source for Loom's `config.js`)
+
+| Wait | Limit | Leads to |
+|---|---|---|
+| Engine start (`cv-ready`) | 30 s | `engine-failed` / `engine-offline` |
+| Engine restart | 30 s | `engine-failed` |
+| Reading photo | 10 s | `decode-failed` |
+| Finding colors | 20 s (scale with image size) | `extract-timeout` |
+| Camera permission | 15 s | `camera-no-answer` |
+| Library opens | 10 s | `db-open-failed` |
+| Library blocked by another tab | 10 s | `repair` |
+| Save | 10 s | `save-error` |
+| Export, import | 15 s | `export-error`, `import-failed` |
+| Reset library | 10 s | `reset-blocked` |
+| Undo window | 6 s | Delete is committed |
+| Copy toast | 2 s | Toast closes |
+
+### 3.9 Differences from `states.json` (the checked example)
+1. Camera permission limit: **15 s** here (00 §4.2 and skill `browser-image-acquisition`); `states.json` says 20 s.
+2. `engine-failed` offers **Try again** (restart the worker, 00 §4.1 step 4) and Open Repair; `states.json` offers only Reload. Reload stays in How to recover.
+3. `camera-denied` adds Try again. `unsupported-file` is inline, not a toast (an error needs to stay long enough to read).
+4. New states: `engine-offline`, `engine-restarting`, `engine-restarted`, `unsupported-file`, `extract-error`, `saving`, `save-error`, `library-loading`,
+   `db-open-failed`, `db-version-error`, `rename-*`, `favorite-*`, `copy-*`, export and import states, camera-insecure/ready/none/busy/unavailable, and the
+   reset states.
+5. Undo toast is 6 s (HIG example), longer than the 4 s default toast. All other toasts: 2 to 6 s as listed.
+
+## 4. Repair screen (`#sheet-repair`)
+
+A glass sheet (`<dialog>`, title `h2` "Repair", Close button top end `#btn-repair-close`). It is reachable from the toolbar at all times and also when the
+engine or the database is broken. It never needs the engine or the database to open (it reads each status separately and shows "Not available" when one
+is down). The intro adapts: normal → "Something not working? Try these steps in order."; `repair` state → "The library can’t open. Export what you can, then
+reset the library."
+
+Sections, in this order (least to most destructive):
+
+1. **Color engine** (`#repair-engine`)
+   - Status row: Ready / Starting… / Didn’t start. Memory: "Engine memory: 128 MB" (from the `info` message `heapBytes`; "Not available" if the engine is down).
+   - Button **Restart engine** → `engine-restarting` → `engine-restarted`. Explanation: "Fixes a stuck or slow color engine. Your saved palettes are not touched."
+2. **Library** (`#repair-library`)
+   - "12 palettes saved in this browser." Button **Export library** (same as `#btn-export`, JSON without previews). Explanation: "Makes a backup file you can import later."
+3. **Storage** (`#repair-storage`)
+   - Used: "Using 4.8 MB of 2.0 GB" (`navigator.storage.estimate()`, approximate; say "about").
+   - Persistence (`navigator.storage.persisted()`):
+     - Yes → "Protected. The browser keeps your saved palettes unless you clear site data."
+     - No → "Not protected. The browser may remove saved palettes if the device runs low on space. Export a backup now and then."
+     - Unknown → "Storage details aren’t available in this browser."
+   - Note: "Your library lives only in this browser on this device. Clearing site data or using a private window removes it."
+4. **Reset library** (danger zone, last, visually separated). Button **Reset library…** (`#btn-open-reset`, destructive style, never the default focus)
+   → the two-step confirmation in 3.7 (Export first → Continue → Delete all palettes). Explanation: "Deletes every saved palette in this browser."
+5. **Technical details** (`#repair-details`, a `<details>`, closed by default; the only place besides the How it works page where technical words appear):
+   OpenCV version "OpenCV 4.13.0", engine memory in bytes, database name and version ("palette-extractor, version 1"), site address (origin), and whether
+   the page is secure. Include a "Copy details" button so a person can paste them to someone who helps.
+
+Initial focus: the Restart engine button, or in the `repair` state the Export library button. Close returns focus to the control that opened it. Esc closes.
+
+### 4.1 How to recover (user text, shown in Repair under "Need more help?" in a `<details>`, and on `how-it-works.html` under the last heading)
+
+> **If something is stuck or looks wrong, try these steps in order.**
+> 1. **Wait a moment.** The first start downloads about 11 MB, which can take a while on a slow connection. After 30 seconds the app tells you if it didn’t start.
+> 2. **Try again.** Use the Try again button, or open Repair and choose Restart engine. Your saved palettes are not touched.
+> 3. **Reload the page.** This always clears a stuck color engine. Your library stays.
+> 4. **Close other tabs of this app.** An older tab can block an update. Then reload.
+> 5. **Export your library** from Repair. This makes a backup file.
+> 6. **Reset the library** in Repair. This deletes all saved palettes in this browser, so export first.
+> 7. **Still stuck?** Advanced: in Chrome press F12, open the Application tab, choose Storage, tick IndexedDB and select Clear site data. This deletes all
+>    saved palettes for this site. Export first if you can.
+>
+> Your library lives only in this browser on this device. No copy exists on a server.
+
+## 5. Copy guidelines
+
+- **Voice:** calm, kind, specific. Say what happened and what to do next. Never blame the person ("invalid", "illegal", "you must", "failed to",
+  "error occurred" are banned). Never "we" (HIG Writing: unclear who "we" is). Use the thing as the subject: "The camera didn’t respond."
+- **Sentence case** everywhere, including buttons and titles ("Save to library", "Choose another photo"). Buttons are verbs. No exclamation marks.
+- **Punctuation:** status lines and button labels have no final period ("Finding colors…"). Full-sentence messages end with a period. Errors are full sentences
+  that give a next step. Use "…" (one character) for waits. Use curly quotes around names: Deleted “Sunset”.
+- **Glossary (use only these words):** palette · color · library · photo · camera · extract (verb, button) · save · delete · undo · export · import · storage ·
+  color engine (for the OpenCV worker). American spelling ("color").
+- **Never in normal copy:** OpenCV, Wasm, WebAssembly, worker, IndexedDB, quota, k-means, cluster, centroid, Lab, heap, transaction, cache. Exceptions:
+  `#repair-details` (OpenCV version, memory, database name) and the How it works page, which explains these words on purpose.
+- **Settings labels in plain words:**
+  - "Number of colors" (2–12, default 6; the app clamps to this range).
+  - "Color matching": **Natural (recommended)** = Lab, **Simple** = RGB. Help: "Natural matches how people see color. Simple is a little faster."
+  - "Photo size": 150 / **200 (recommended)** / 300 / 400 px. Help: "Larger sizes can find finer colors but take longer."
+  - "Accuracy": Fast (1 try) / **Balanced (3 tries, recommended)** / Careful (5 tries). Help: "Careful takes longer and may give steadier results."
+  - Footer of the sheet: "Changes apply to the next photo." Buttons: Done (primary), Reset to defaults.
+  - Settings are saved as soon as they change (the Done button only closes). Cancel is not needed. Reset to defaults is a plain button with no confirmation (it only
+    restores four settings).
+- **Where messages live:** next to the thing they describe (inline), banners for app-wide problems, toasts only for confirmations. No alert on launch. Alerts
+  (`<dialog>`) only for the uncommon, destructive, non-undoable Reset.
+- **Numbers and units:** "6 colors", "1 color"; "12 palettes", "1 palette"; dates "4 Dec 2026"; sizes "4.8 MB"; shares as whole percent.
+- **Privacy line (footer):** "Photos and palettes stay on this device." Library statement (library header, empty state, Repair, How it works): "Your library
+  lives only in this browser on this device."
+
+## 6. Accessibility spec (WCAG 2.2 AA; HIG Accessibility)
+
+### 6.1 Keyboard order
+Everything works without a pointer. Tab order follows reading order; no positive `tabindex`. Real elements only (`<button>`, `<a>`, `<input>`, `<dialog>`).
+
+| View | Order |
+|---|---|
+| Any | `#skip-link` → `#nav-extract` → `#nav-library` → `#btn-settings` → `#btn-repair` → banner buttons (if any) → view content → footer links |
+| `#view-start` | `#btn-choose-photo` → `#btn-use-camera` → any message button. Enter or Space on the primary opens the picker. The drop zone has no tab stop; dropping is a pointer extra |
+| `#view-camera` | `#btn-capture` → `#btn-camera-cancel` (Esc cancels). When an error shows, its buttons come first |
+| `#view-result` (unsaved) | Photo (not focusable) → swatches (each: copy HEX button, then Copy RGB) → `#btn-copy-all` → `#stepper-k` → `#btn-update` → `#input-name` → `#btn-save` → `#btn-new-photo` |
+| `#view-library` | `#filter-favorites` → `#btn-export` → `#btn-import` → each tile (open, favorite, rename, delete) → "Show more" |
+| Sheets and dialogs | See 6.2 |
+
+Shortcuts: Ctrl/⌘+Z undoes the last delete while the toast is visible. No other single-key shortcuts (avoids 2.1.4 conflicts). Esc closes sheets and the camera.
+
+### 6.2 Focus
+- **Focus is always visible:** 2 px ring using `--focus-ring`, 3:1 or better against both the glass chrome and the page, in light, dark and high contrast, offset
+  so it is never clipped by a rounded corner (WCAG 2.4.7, 2.4.11).
+- **Focus is never lost.** After a view change, focus moves to that view's `h1` (`tabindex="-1"`): the result after `palette-ready`, the library tab, and
+  the start view on "Choose another photo". After delete, to the next tile (see `deleted` in 3.4). After Undo, to the restored tile. After a dialog closes, back to the
+  control that opened it. After Save, focus stays on `#btn-save` (now "Saved", `aria-disabled`, still focusable). After rename, to that tile's Rename button.
+- **Sheets and dialogs** use `<dialog>.showModal()`: the page behind is inert, Tab stays inside (focus trap), Esc closes, and focus returns to the opener.
+  Loom must still test the trap (older browsers) and add a manual trap if `inert` is not honored. Initial focus: Settings → first control; Repair → Restart
+  engine; Rename → the field with text selected; Reset step 1 → Export first; **Reset step 2 → Cancel** (never the destructive button). Each has an
+  accessible title (`aria-labelledby` the heading).
+- Dropping a file moves focus to the result heading once the result is ready.
+
+### 6.3 Status and live regions
+- **One** polite region, `#status` (`role="status"`, `aria-live="polite"`, `aria-atomic="true"`), present from first paint. Everything in the "Announce" column
+  goes there. To re-announce the same text, clear it and set it in the next frame (as in `examples/02-delete-with-undo/library.js`). Toasts are **not** also live
+  regions (no double announcing). Visible status text (`#result-status`, banners) is plain text, not live.
+- **Assertive**, `#status-urgent` (`role="alert"`): only when a person might wrongly believe their data is safe or they cannot continue: `save-error`, `storage-full`,
+  `db-open-failed`. Everything else, including `extract-timeout` and camera errors, is polite because the user is already looking at that area.
+- Progress announcements are short and not repeated: say "Finding colors" once, not every stage.
+
+### 6.4 Names and text alternatives
+- **Swatch button name:** `Color {i} of {n}, {HEX}, {description}, {share} percent`. Example: `Color 1 of 5, #E76F51, terracotta-ish orange, 31 percent`.
+  `{description}` comes from Alex's function (assumed `describeColor(rgb) → string`, e.g. "terracotta-ish orange"; the exact name and signature are Alex's to
+  define). If it returns nothing, drop that part (`Color 1 of 5, #E76F51, 31 percent`). Share is a whole number; under 1 shows "less than 1 percent".
+- Palette list: `aria-label="Palette, 6 colors"`. Tile open button: `{name}, {n} colors, saved {date}`. Delete / Rename / Favorite include the palette
+  name. `#btn-use-camera` describes its purpose line. Dialog titles name the task.
+- Photo `alt`: "Your photo". Library thumbnails: `alt=""` (the tile button already has the name). The share bar is `aria-hidden`.
+- **Never color alone:** every swatch shows its HEX and percent as text. Error and success states have words and an icon, not color only. Camera
+  problems are explained in text (not only a camera icon).
+- Language: `<html lang="en">`. Page `<title>` changes per view ("Library · Color Palette Extractor").
+
+### 6.5 Visual and motion
+- **Targets:** 44 × 44 CSS px for every button, tile action, swatch chip and toolbar item (WCAG minimum is 24; 44 is the HIG). Keep 8 px between targets.
+- **Contrast:** body text 4.5:1, large text and UI borders 3:1. Over glass, measure against the worst backdrop (a bright and a dark photo). If not
+  guaranteed, raise the surface opacity. The HEX text on each swatch chip is black or white, chosen to reach 4.5:1 (Alex).
+- **Reduced motion** (`prefers-reduced-motion: reduce`): no sheet slide or spring, no pulsing swatches, no parallax. Use an instant change or a 100 ms fade. The
+  "Finding colors…" indicator becomes static text plus a non-animated bar.
+- **Reduced transparency / more contrast** (`prefers-reduced-transparency: reduce`, `prefers-contrast: more`): toolbar, sheets, toasts and banners become solid
+  (`--surface-solid`) with a visible border. Provide the same solid fallback where `backdrop-filter` is not supported.
+- **Reflow and zoom:** works at 320 CSS px width and 200% text zoom with no horizontal scroll (the palette list stacks, the tile grid becomes one column).
+- **Photos and swatches stay solid and true-color.** Glass only on chrome and controls.
+- **Timing:** the Undo toast pauses while it has hover or focus (WCAG 2.2.1). Nothing times out silently; every limit leads to a state in section 3.
+
+### 6.6 Test hooks for Vera
+Keyboard-only run of: choose photo → save → library → delete → Undo (Ctrl+Z) → rename → export; camera denied; storage full (simulated quota); two tabs (blocked).
+axe or Lighthouse in Chromium on all views and sheets; check names of swatches, tiles and dialogs; check that `#status` text changes for every row in 3.x
+with an "Announce" value; check focus after each step above; check 320 px reflow and `prefers-reduced-motion`.
+
+## 7. Page outline: "How it works" (`how-it-works.html`, `#page-how`)
+
+Plain words first. Technical names appear in parentheses after the plain explanation. Same toolbar look as the app; a "Back to the app" link first. Headings are
+`h2`; a table of contents with in-page links at the top.
+
+1. **What this app does.** "You give it a photo. It finds the main colors and shows each one with its HEX code, its RGB numbers and how much of the photo
+   it covers."
+2. **Your photos never leave your device.** All the work happens in your browser. There is no server to send a photo to, no account, and nothing is
+   tracked. The camera takes one photo only when you tap Use camera, then turns off. Your library lives only in this browser on this device.
+3. **How colors are found (k-means).** Imagine sorting every pixel into piles of similar color, then picking one color to stand for each pile. K-means
+   does that sorting. You choose how many piles (the "number of colors"). Results can differ a little each run because the first guess is random; "Accuracy"
+   makes it try several times and keep the best. The photo is shrunk first (default 200 px on the long side) so it is fast.
+4. **Why "Natural" color matching (Lab).** Plain RGB distance does not match how we see color. Lab is a color space where distance is closer to what
+   people see, so palettes look more natural. (Optional one-sentence note: "Simple" uses RGB.)
+5. **OpenCV.js and WebAssembly.** OpenCV is a well-known computer vision library. OpenCV.js 4.13.0 is that library compiled to WebAssembly, a compact
+   program format browsers run at near-native speed. That is how a web page can do this work without a server. The first start downloads about 11 MB; after
+   that, the browser keeps it.
+6. **Web Worker.** The color work runs in a separate background thread (a Web Worker), so the page stays smooth while it works. If it takes more than 20
+   seconds, the app stops it and tells you.
+7. **IndexedDB: your library.** Saved palettes are stored in the browser's own database (IndexedDB), only on this device. They stay after a refresh or
+   restart. They are removed if you clear site data or use a private window. Export makes a backup file; Import brings it back.
+8. **When something goes wrong.** The "How to recover" text from 4.1, and a link to the Repair sheet (`#btn-repair` equivalent: "Open the app and choose Repair").
+9. **Accessibility.** Short statement: keyboard operable, works with screen readers, respects reduced motion and contrast settings.
+10. **Credits.** Link to Resources.
+
+Reading level: short sentences, no unexplained term. Each technical word is defined the first time it appears.
+
+## 8. Page outline: "Resources" (`resources.html`, `#page-resources`)
+
+Link list grouped by category. Each link: a text label that names the page (not "click here"), `rel="noopener"`, opens in the same tab, with a one-line plain description.
+The app itself makes no third-party requests; these are plain links only the user clicks. Loom: Vera should run a link check (HTTP 200) before release,
+because documentation sites move pages.
+
+| Category | Label → URL (confidence) |
+|---|---|
+| OpenCV.js 4.13.0 | OpenCV.js tutorials → https://docs.opencv.org/4.13.0/d5/d10/tutorial_js_root.html · Using OpenCV.js → https://docs.opencv.org/4.13.0/d0/d84/tutorial_js_usage.html · Hosted opencv.js build → https://docs.opencv.org/4.13.0/opencv.js (all official; paths are standard for the 4.x docs) |
+| K-means | K-Means clustering in OpenCV (tutorial) → https://docs.opencv.org/4.13.0/d1/d5c/tutorial_py_kmeans_opencv.html · Understanding K-Means → https://docs.opencv.org/4.13.0/de/d4d/tutorial_py_kmeans_understanding.html |
+| Web Workers | Using Web Workers (MDN) → https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Using_web_workers |
+| WebAssembly | WebAssembly (MDN) → https://developer.mozilla.org/en-US/docs/WebAssembly · webassembly.org → https://webassembly.org/ |
+| IndexedDB | Using IndexedDB (MDN) → https://developer.mozilla.org/en-US/docs/Web/API/IndexedDB_API/Using_IndexedDB |
+| Storage | Storage API (MDN) → https://developer.mozilla.org/en-US/docs/Web/API/Storage_API · Storage quotas and eviction criteria → https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria |
+| Camera | MediaDevices.getUserMedia() (MDN) → https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia |
+| Netlify | Custom headers and the `_headers` file → https://docs.netlify.com/manage/routing/headers/ (Netlify reorganized its docs; the older path https://docs.netlify.com/routing/headers/ redirects. Confidence medium: check one before release) |
+| DevTools | Chrome DevTools: View and change IndexedDB data → https://developer.chrome.com/docs/devtools/storage/indexeddb |
+| Design | Apple Human Interface Guidelines → https://developer.apple.com/design/human-interface-guidelines/ |
+| Accessibility | WCAG 2.2 → https://www.w3.org/TR/WCAG22/ |
+| Source code | GitHub repository → https://github.com/elisathRS/ColorPaletteExtractor_CVFinal |
+| Project guides | `docs/` in the repo, link each to `https://github.com/elisathRS/ColorPaletteExtractor_CVFinal/blob/main/docs/<file>`: 00-architecture.md, 01-opencvjs-api-and-loading.md, 02-webassembly-memory-and-workers.md, 03-indexeddb-storage.md, 04-netlify-deployment.md, 05-troubleshooting-hangs-devtools.md, ux-spec.md |
+
+A note at the top of the page: "These links open other websites. This app doesn’t send them anything."
+
+## 9. Definition of done for this spec (what Loom and Vera check)
+- Every id in 2.2 exists. Every row in section 3 has a reachable UI, exact copy, an announcement, and (for waits) a working timeout; Vera can drive them from a
+  copy file (`js/ui/copy.js`, which Loom builds from section 3 and which mirrors `states.json`).
+- One primary button per screen: start = Choose photo · camera = Take photo · result (unsaved) = Save to library, (saved) = none (Copy all is secondary), after
+  save = Choose another photo · library = none (Choose photo only in the empty state) · Settings = Done · Repair = none (Restart engine is first but not primary) ·
+  Reset step 2 = Cancel is the default and Delete all palettes is destructive.
+- No technical words in normal copy, no "we", no banned blame words (lint with the same regexes as `states.json` verify).

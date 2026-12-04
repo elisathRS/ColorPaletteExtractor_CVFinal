@@ -101,7 +101,7 @@ function handleExtract(m) {
   } catch (e) {
     var msg = e && e.message ? e.message : String(e);
     if (isOom(e)) { state.dead = true; return replyError(m.id, E.OOM, msg); }
-    var code = e && (e.code === E.BAD_INPUT || e.code === E.KMEANS_FAILED) ? e.code : E.KMEANS_FAILED;
+    var code = e && (e.code === E.BAD_INPUT || e.code === E.KMEANS_FAILED || e.code === E.NOT_READY) ? e.code : E.KMEANS_FAILED;
     return replyError(m.id, code, msg);
   }
   if (!out || !Array.isArray(out.colors)) return replyError(m.id, E.KMEANS_FAILED, 'extractPalette returned no colors');
