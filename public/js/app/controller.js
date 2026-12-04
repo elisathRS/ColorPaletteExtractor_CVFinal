@@ -260,6 +260,7 @@ async function save() {
     const rec = await dbCall(() => savePalette(record, photo.thumb), TIMEOUTS.saveMs, 'SAVE_TIMEOUT');
     setResult({ saveStatus: 'saved', id: rec.id, name: rec.name });
     library.markLibraryDirty();
+  store.set({ settings: { ...DEFAULT_SETTINGS } });
     showToast({ text: COPY.saved, ms: TIMEOUTS.toastLongMs, action: { label: 'View', id: 'toast-view', onClick: () => go('#/library', { focus: true, focusId: rec.id }) } });
     announce(COPY.saved);
     if (!store.get().settings.persistAsked) requestPersist().then(() => store.set({ settings: { ...store.get().settings, persistAsked: true } }), () => {});
@@ -380,7 +381,7 @@ function sanitizeSettings(s) {
 function onDb(ev) {
   if (ev.type === 'deleted' && ev.late) {                                   // a blocked reset finished after the other tabs closed
     flags.resetting = false;
-    closeDialog($('dialog-reset')); closeDialog($('sheet-repair'));
+    closeDialog($('dialog-reset')); closeDialog($('sheet-repair')); closeDialog($('sheet-settings'));
     afterReset(); initDb();
     showToast({ text: COPY.resetDone, ms: TIMEOUTS.toastLongMs }); announce(COPY.resetDone);
     return;
@@ -454,6 +455,7 @@ async function doImport(file) {
 
 function afterReset() {
   library.markLibraryDirty();
+  store.set({ settings: { ...DEFAULT_SETTINGS } });
   store.set({ library: { ...store.get().library, status: 'ready', items: [], total: 0, favoritesOnly: false }, db: { status: 'ready' } });
   if (store.get().view === 'library') library.loadLibrary();
 }

@@ -24,7 +24,7 @@ extraction with the saved defaults, and the name field is pre-filled so Save wor
                                                                                          ▼
                                                                     #view-library ◀── toast "Saved to library"  [View]
                                                                        │  grid of tiles: open · favorite · rename · delete (Undo)
-                                                                       └─ Export · Import   (and #sheet-repair → Export / Reset)
+                                                                       └─ Export · Import   (and #sheet-repair → Export / Reset app data; #sheet-settings → Reset app data)
 ```
 
 Rules:
@@ -106,10 +106,11 @@ the Back button (`#/extract`, `#/library`, `#/palette/<id>`, `#/camera`). No ser
 | Dialog feedback line (no id) | One inline line inside each of `#sheet-settings`, `#sheet-repair`, `#dialog-reset`, `#dialog-rename` | `data-role="feedback"`, plain text, not a live region (the text also goes to `#status`). See 3.10 |
 | `#status` | The one polite live region (`role="status"`, `aria-live="polite"`, `aria-atomic="true"`), visually hidden | Always in the DOM from first paint |
 | `#status-urgent` | The one assertive region (`role="alert"`), visually hidden | Rarely used. See 6.3 |
-| `#sheet-settings` | `<dialog>` Settings | Controls: `#set-k`, `#set-space`, `#set-size`, `#set-accuracy`, `#btn-settings-reset`, `#btn-settings-done` |
+| `#sheet-settings` | `<dialog>` Settings | Controls: `#set-k`, `#set-space`, `#set-size`, `#set-accuracy`, `#btn-settings-done`, and `#btn-settings-reset` ("Reset app data…", danger section at the bottom, opens `#dialog-reset`). See 5 |
+| `#btn-settings-reset` | "Reset app data…" in `#sheet-settings` | Destructive style, never the default focus. Same dialog and flow as `#btn-open-reset` (3.7) |
 | `#sheet-repair` | `<dialog>` Repair | See section 4. Ids: `#repair-engine`, `#btn-restart-engine`, `#repair-library`, `#btn-repair-export`, `#repair-storage`, `#btn-open-reset`, `#repair-details`, `#btn-repair-close` |
 | `#dialog-rename` | `<dialog>` Rename | `#input-rename`, `#btn-rename-save`, `#btn-rename-cancel` |
-| `#dialog-reset` | `<dialog>` Reset library (two steps) | `data-step="1\|2"`, `#btn-reset-export`, `#btn-reset-continue`, `#btn-reset-confirm`, `#btn-reset-cancel` |
+| `#dialog-reset` | `<dialog>` Reset app data (two steps; opened from `#btn-settings-reset` or `#btn-open-reset`) | `data-step="1\|2"`, `#btn-reset-export`, `#btn-reset-continue`, `#btn-reset-confirm`, `#btn-reset-cancel` |
 | `#page-how` | `how-it-works.html` root (`<main id="page-how">`) | Section 7 |
 | `#page-resources` | `resources.html` root (`<main id="page-resources">`) | Section 8 |
 
@@ -180,7 +181,7 @@ If the photo has fewer distinct colors than the number requested, show the color
 | `db-blocked` | blocked | `onblocked` during an upgrade | `#banner-db` | T: Close other tabs of this app to finish updating. · Btn: Try again | Close the other tabs, then Try again. The upgrade continues by itself once they close | 10 s → `repair` | Close other tabs to finish updating |
 | `db-outdated` | blocked | `onversionchange` (another tab upgraded; this tab closed its connection) | `#banner-db` | T: This app was updated in another tab. Reload to keep working. · Btn: Reload | Reload | – | Reload to keep working |
 | `db-version-error` | blocked | `VersionError` (this tab runs an older copy) | `#banner-db` | T: A newer version of this app is available. Reload to get it. · Btn: Reload | Reload | – | A newer version is available. Reload to get it |
-| `repair` | error | `db-blocked` timed out, or the DB stays broken | `#banner-db` text changes. The sheet does **not** open by itself (no alert on launch) | Banner T: The library can’t open. Open Repair to export what you can or reset the library. · Btn: Open Repair. Sheet intro (when opened): The library can’t open. Export what you can, then reset the library. | Repair sheet, section 4 | – | The library can’t open |
+| `repair` | error | `db-blocked` timed out, or the DB stays broken | `#banner-db` text changes. The sheet does **not** open by itself (no alert on launch) | Banner T: The library can’t open. Open Repair to export what you can or reset app data. · Btn: Open Repair. Sheet intro (when opened): The library can’t open. Export what you can, then reset app data. | Repair sheet, section 4 | – | The library can’t open |
 
 ### 3.4 Delete, undo, rename, favorite, copy
 
@@ -234,12 +235,12 @@ still finishes the task.
 | id | kind | Trigger | User sees (where) | Copy | Recovery | Timeout → next | Announce |
 |---|---|---|---|---|---|---|---|
 | `repair-open` | idle | `#btn-repair`, or Open Repair in a banner | `#sheet-repair` | See section 4 | – | – | – (dialog title is announced by the browser) |
-| `reset-step-1` | blocked | "Reset library…" in Repair | `#dialog-reset` step 1 (alert style). Default focus: Export first | T: Export your library first? · B: Resetting deletes all 12 saved palettes from this browser. This can’t be undone. · Btn: Export first, Continue, Cancel | Export first runs the export, then stays on this step and shows "Library exported. You can continue now." inline in the dialog (3.10; no toast behind the modal). Cancel or Esc closes | – | Export your library first? |
-| `reset-step-2` | blocked | Continue | Same dialog, step 2. Default focus: Cancel (the safe choice). The destructive button is last and uses the danger style | T: Delete all 12 palettes? · B: This removes every saved palette and preview from this browser. This can’t be undone. · Btn: Cancel, Delete all palettes | Cancel | – | Delete all 12 palettes? |
-| `resetting` | waiting | Delete all palettes | Dialog shows "Deleting…" and the buttons are disabled | T: Deleting… | – | 10 s → `reset-blocked` | Deleting |
-| `reset-blocked` | error | `onblocked` on delete, or 10 s | Dialog, inline | T: Close other tabs of this app, then try again. · B: If you close them, the library will be reset then. · Btn: Try again, Cancel | A blocked delete may still complete when the other tab closes, so the library can reset on its own. Try again re-checks; on completion `reset-done` shows | – | Close other tabs, then try again |
-| `reset-done` | success | Database deleted and re-created | Dialog and Repair close. Start view or library shows `empty-library`. Toast | T: Library reset. It’s empty now. | – | – | Library reset. It’s empty now |
-| `reset-error` | error | Any other failure | Dialog inline | T: Couldn’t reset the library. Close other tabs and reload the page. · Btn: Reload, Cancel | Reload | – | Couldn’t reset the library |
+| `reset-step-1` | blocked | "Reset app data…" in Settings (`#btn-settings-reset`) or Repair (`#btn-open-reset`) | `#dialog-reset` step 1 (alert style). Default focus: Export first. Closing returns focus to the button that opened it | T: Reset app data? · B: This deletes all saved palettes and settings from this browser. This can’t be undone. Export first to keep a backup. · Btn: Export first, Continue, Cancel | Export first runs the export, then stays on this step and shows "Library exported. You can continue now." inline in the dialog (3.10; no toast behind the modal). Cancel or Esc closes | – | Export your library first? |
+| `reset-step-2` | blocked | Continue | Same dialog, step 2. Default focus: Cancel (the safe choice). The destructive button is last and uses the danger style | T: Delete all app data? · B: This deletes every saved palette, preview and setting from this browser. This can’t be undone. · Btn: Cancel, Delete all app data | Cancel | – | Delete all app data? |
+| `resetting` | waiting | Delete all app data | Dialog shows "Deleting…" and the buttons are disabled | T: Deleting… | – | 10 s → `reset-blocked` | Deleting |
+| `reset-blocked` | error | `onblocked` on delete, or 10 s | Dialog, inline | T: Close other tabs of this app, then try again. · B: If you close them, the app data will be deleted then. · Btn: Try again, Cancel | A blocked delete may still complete when the other tab closes, so the app data can be deleted on its own. Try again re-checks; on completion `reset-done` shows | – | Close other tabs, then try again |
+| `reset-done` | success | Database deleted and re-created | Dialog and the sheet it came from (Settings or Repair) close. Start view or library shows `empty-library`. Settings return to defaults. Toast | T: All app data deleted. The app is empty now. | – | – | All app data deleted. The app is empty now |
+| `reset-error` | error | Any other failure | Dialog inline | T: Couldn’t delete the app data. Close other tabs and reload the page. · Btn: Reload, Cancel | Reload | – | Couldn’t delete the app data |
 | `storage-unknown` | idle | `navigator.storage.estimate` missing | In Repair, storage row | T: Storage details aren’t available in this browser. | – | – | – |
 
 ### 3.8 Timeout and toast timings (single source for Loom's `config.js`)
@@ -257,7 +258,7 @@ If a row elsewhere in this spec gives a different number, this table wins.
 | Library blocked by another tab | 10 s | `repair` |
 | Save | 10 s | `save-error` |
 | Export, import | 15 s | `export-error`, `import-failed` |
-| Reset library | 10 s | `reset-blocked` |
+| Reset app data | 10 s | `reset-blocked` |
 | Undo window (`deleted` toast) | 6 s | Toast closes, Undo gone (delete already stored) |
 | Copy toasts (`copied`, `copied-rgb`, `copied-all`) | 2 s | Toast closes |
 | `copy-error` toast | 5 s | Toast closes |
@@ -292,7 +293,7 @@ Decided by Atlas:
 A glass sheet (`<dialog>`, title `h2` "Repair", Close button top end `#btn-repair-close`). It is reachable from the toolbar at all times and also when the
 engine or the database is broken. It never needs the engine or the database to open (it reads each status separately and shows "Not available" when one
 is down). The intro adapts: normal → "Something not working? Try these steps in order."; `repair` state → "The library can’t open. Export what you can, then
-reset the library."
+reset app data."
 
 Sections, in this order (least to most destructive):
 
@@ -308,8 +309,8 @@ Sections, in this order (least to most destructive):
      - No → "Not protected. The browser may remove saved palettes if the device runs low on space. Export a backup now and then."
      - Unknown → "Storage details aren’t available in this browser."
    - Note: "Your library lives only in this browser on this device. Clearing site data or using a private window removes it."
-4. **Reset library** (danger zone, last, visually separated). Button **Reset library…** (`#btn-open-reset`, destructive style, never the default focus)
-   → the two-step confirmation in 3.7 (Export first → Continue → Delete all palettes). Explanation: "Deletes every saved palette in this browser."
+4. **Reset app data** (danger zone, last, visually separated). Button **Reset app data…** (`#btn-open-reset`, destructive style, never the default focus)
+   → the two-step confirmation in 3.7 (Export first → Continue → Delete all app data). Explanation: "Deletes all saved palettes and settings in this browser."
 5. **Technical details** (`#repair-details`, a `<details>`, closed by default; the only place besides the How it works page where technical words appear):
    OpenCV version "OpenCV 4.13.0", engine memory in bytes, database name and version ("palette-extractor, version 1"), site address (origin), and whether
    the page is secure. Include a "Copy details" button so a person can paste them to someone who helps.
@@ -324,7 +325,7 @@ Initial focus: the Restart engine button, or in the `repair` state the Export li
 > 3. **Reload the page.** This always clears a stuck color engine. Your library stays.
 > 4. **Close other tabs of this app.** An older tab can block an update. Then reload.
 > 5. **Export your library** from Repair. This makes a backup file.
-> 6. **Reset the library** in Repair. This deletes all saved palettes in this browser, so export first.
+> 6. **Reset app data** in Repair or Settings. This deletes all saved palettes and settings in this browser, so export first.
 > 7. **Still stuck?** Advanced: in Chrome press F12, open the Application tab, choose Storage, tick IndexedDB and select Clear site data. This deletes all
 >    saved palettes for this site. Export first if you can.
 >
@@ -347,6 +348,8 @@ Initial focus: the Restart engine button, or in the `repair` state the Export li
   - "Photo size": 150 / **200 (recommended)** / 300 / 400 px. Help: "Larger sizes can find finer colors but take longer."
   - "Accuracy": Fast (1 try) / **Balanced (3 tries, recommended)** / Careful (5 tries). Help: "Careful takes longer and may give steadier results."
   - Footer of the sheet: "Changes apply to the next photo." Buttons: Done (primary), Reset to defaults.
+  - **Danger section** (last in the sheet, below the footer buttons, visually separated): button **Reset app data…** (`#btn-settings-reset`, destructive style,
+    never the default focus) with the line "Deletes all saved palettes and settings in this browser." It opens the same two-step dialog as Repair (3.7).
   - Settings are saved as soon as they change (the Done button only closes). Cancel is not needed. Reset to defaults is a plain button with no confirmation (it only
     restores four settings).
 - **Where messages live:** next to the thing they describe (inline), banners for app-wide problems, toasts only for confirmations. No alert on launch. Alerts
@@ -475,5 +478,5 @@ A note at the top of the page: "These links open other websites. This app doesn�
   copy file (`js/ui/copy.js`, which Loom builds from section 3 and which mirrors `states.json`).
 - One primary button per screen: start = Choose photo · camera = Take photo · result (unsaved) = Save to library, (saved) = none (Copy all is secondary), after
   save = Choose another photo · library = none (Choose photo only in the empty state) · Settings = Done · Repair = none (Restart engine is first but not primary) ·
-  Reset step 2 = Cancel is the default and Delete all palettes is destructive.
+  Reset step 2 = Cancel is the default and Delete all app data is destructive.
 - No technical words in normal copy, no "we", no banned blame words (lint with the same regexes as `states.json` verify).
