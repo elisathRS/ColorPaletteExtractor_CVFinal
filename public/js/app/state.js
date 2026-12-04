@@ -18,3 +18,18 @@ export function createStore(initial) {
     },
   };
 }
+
+import { DEFAULT_SETTINGS } from './config.js';
+
+/** The one app store. Shape documented in docs/ux-spec.md §2 (views) and §3 (states). */
+export const store = createStore({
+  view: 'start',                                   // 'start' | 'camera' | 'result' | 'library'
+  engine: { status: 'loading', error: null },      // CvClient status: loading | ready | error | busy | restarting
+  db: { status: 'opening' },                       // opening | ready | failed | blocked | outdated | version | repair
+  settings: { ...DEFAULT_SETTINGS },
+  start: { message: null },                        // { id, text, kind }
+  camera: { status: 'idle', message: null },       // idle | asking | ready | camera-* error ids
+  job: { phase: 'idle', error: null },             // idle | decoding | waiting-engine | extracting | error(decode-failed|extract-timeout|extract-error|engine-failed)
+  result: null,                                    // see controller.freshResult()
+  library: { status: 'loading', items: [], total: 0, favoritesOnly: false, busy: null, message: null },
+});
