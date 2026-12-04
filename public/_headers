@@ -1,0 +1,41 @@
+# public/_headers — Color Palette Extractor on Netlify. Path lines start at column 0; header lines are indented.
+# Based on knowledge/netlify-deploy-engineer/examples/01-headers-file-checked (verified: opencv.js 4.13.0 reaches cv-ready under these rules).
+
+# Versioned OpenCV build: never changes → cache for a year, never revalidate.
+/vendor/opencv-4.13.0/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# App shell, modules, styles and the worker: revalidate on every load (new deploys show up at once).
+/cv.worker.js
+  Cache-Control: public, max-age=0, must-revalidate
+/js/*
+  Cache-Control: public, max-age=0, must-revalidate
+/css/*
+  Cache-Control: public, max-age=0, must-revalidate
+
+# Page CSP (HTML documents only, listed per page so it never stacks): no eval, same-origin only.
+# img-src: Blob URL thumbnails and data: placeholders. media-src: webcam preview from blob:.
+# style-src 'self': no inline <style> or style="" attributes in HTML; CSSOM (el.style.x = ...) is not blocked.
+/
+  Cache-Control: public, max-age=0, must-revalidate
+  Content-Security-Policy: default-src 'self'; script-src 'self'; worker-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'
+/index.html
+  Cache-Control: public, max-age=0, must-revalidate
+  Content-Security-Policy: default-src 'self'; script-src 'self'; worker-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'
+/how-it-works.html
+  Cache-Control: public, max-age=0, must-revalidate
+  Content-Security-Policy: default-src 'self'; script-src 'self'; worker-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'
+/resources.html
+  Cache-Control: public, max-age=0, must-revalidate
+  Content-Security-Policy: default-src 'self'; script-src 'self'; worker-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'
+
+# Worker CSP: a dedicated worker enforces the policy delivered with its own script. The official opencv.js 4.13.0
+# calls new Function() (embind), so ONLY the worker gets 'unsafe-eval'. It also permits Wasm compilation. The page stays eval-free.
+/cv.worker.js
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'unsafe-eval'
+
+# Everything: other security headers only (no CSP here, so it never stacks with the rules above).
+/*
+  Permissions-Policy: camera=(self), microphone=(), geolocation=()
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin

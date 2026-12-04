@@ -1,0 +1,6 @@
+# netlify.toml — Color Palette Extractor. Static site: no build command, no functions, no redirects.
+[build]
+  publish = "public"
+
+# Headers live in public/_headers (single source of truth). Don't add [[headers]] here as well.
+# No [[redirects]]: there is no SPA catch-all, so a missing file is a real 404 (e.g. a wrong opencv path fails loudly).

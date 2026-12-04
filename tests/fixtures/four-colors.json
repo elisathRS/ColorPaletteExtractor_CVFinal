@@ -1,0 +1,15 @@
+{
+  "file": "four-colors.png",
+  "width": 200,
+  "height": 200,
+  "description": "Four flat 100x100 blocks (2x2 grid, row-major: top-left, top-right, bottom-left, bottom-right).",
+  "params": { "k": 4, "colorSpace": "lab", "maxSide": 200, "attempts": 3, "alphaThreshold": 128 },
+  "colors": [
+    { "name": "burnt orange", "hex": "#E76F51", "rgb": [231, 111, 81], "share": 0.25 },
+    { "name": "teal", "hex": "#2A9D8F", "rgb": [42, 157, 143], "share": 0.25 },
+    { "name": "dark blue-teal", "hex": "#264653", "rgb": [38, 70, 83], "share": 0.25 },
+    { "name": "sand yellow", "hex": "#E9C46A", "rgb": [233, 196, 106], "share": 0.25 }
+  ],
+  "tolerance": { "rgbPerChannel": 4, "deltaE76": 3, "share": 0.02 },
+  "howToCompare": "Sort both lists by hex (or match each expected color to its nearest result), then compare. k-means order is random."
+}
