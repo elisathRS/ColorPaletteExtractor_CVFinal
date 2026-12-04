@@ -115,9 +115,8 @@ test.describe('rule 3a: Extract starts fresh after a saved result', () => {
 
   // Memory release: revoking the blob URL is not enough while the hidden <img> still shows the decoded photo.
   // renderResult() returns early when result is null (result-view.js:15), so #result-photo keeps its src and the swatch DOM stays.
-  // Expected to fail until Loom clears the view; test.fail() flips to a real failure the day it is fixed (then remove the line).
+  // Fixed by Loom (result-view.js resetView()).
   test('f) saved -> leaving releases the photo element (no src left on #result-photo)', async ({ page }) => {
-    test.fail(true, 'known: stale #result-photo src after dropSavedDraft (result-view.js:15 early return)');
     await extractSample(page);
     await expect(page.locator('#result-photo')).toHaveAttribute('src', /^blob:/);
     await A.save(page);
@@ -125,5 +124,31 @@ test.describe('rule 3a: Extract starts fresh after a saved result', () => {
     await page.locator('#nav-extract').click();
     await expect(page.locator('#view-start')).toBeVisible();
     await expect(page.locator('#result-photo')).not.toHaveAttribute('src', /./);
+  });
+
+  // Regression: save() used to reset the in-memory settings to defaults (stray store.set in the success path).
+  test('g) settings (k = 9) survive a save and a reload', async ({ page }) => {
+    const logs = await A.openApp(page);
+    await page.locator('#btn-settings').click();
+    await expect(page.locator('#sheet-settings')).toBeVisible();
+    await page.locator('#set-k').fill('9');
+    await expect(page.locator('#set-k')).toHaveValue('9');
+    await page.locator('#btn-settings-done').click();
+    await expect(page.locator('#sheet-settings')).toBeHidden();
+
+    await A.choose(page, A.SAMPLE('sunset.jpg'));
+    await A.waitPalette(page);
+    await expect(page.locator('#palette-list li.swatch')).toHaveCount(9);
+    await A.save(page);
+
+    await page.locator('#btn-settings').click();
+    await expect(page.locator('#set-k')).toHaveValue('9');
+    await page.locator('#btn-settings-done').click();
+
+    await page.reload();
+    await expect(page.locator('#toolbar')).toBeVisible();
+    await page.locator('#btn-settings').click();
+    await expect(page.locator('#set-k')).toHaveValue('9');
+    expect(logs).toEqual([]);
   });
 });
