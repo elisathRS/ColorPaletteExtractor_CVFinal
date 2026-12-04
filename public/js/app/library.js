@@ -1,6 +1,6 @@
 // Library: list, favorite, rename, delete with Undo, export and import. UI never touches IndexedDB directly: only storage/index.js.
 import {
-  listPalettes, countPalettes, getThumbnail, getPalette, setFavorite, renamePalette, deletePalette, restorePalette,
+  listPalettes, countPalettes, getThumbnail, setFavorite, renamePalette, deletePalette, restorePalette,
   exportLibrary, exportToBlob, importLibrary,
 } from '../storage/index.js';
 import { store } from './state.js';
@@ -18,6 +18,9 @@ const urls = new Map();          // paletteId -> blob: URL (revoked when the til
 let dirty = true;                // the list must be reloaded the next time the library opens
 let pendingUndo = null;          // { palette, thumbnail, index }
 
+function failToast(text) { showToast({ text, ms: TIMEOUTS.toastErrorMs, error: true }); announce(text); }
+
+const isMac = () => /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '');
 const lib = () => store.get().library;
 const setLib = (patch) => store.set({ library: { ...lib(), ...patch } });
 export const markLibraryDirty = () => { dirty = true; };
@@ -64,7 +67,7 @@ export async function toggleFavorite(id, current) {
   const next = (it ? it.palette.favorite : current) ? 0 : 1;
   const name = it ? it.palette.name : store.get().result?.name;
   let updated;
-  try { updated = await dbCall(() => setFavorite(id, next), TIMEOUTS.saveMs, 'SAVE_TIMEOUT'); } catch { showToast({ text: COPY.saveError, ms: TIMEOUTS.toastErrorMs, error: true }); return null; }
+  try { updated = await dbCall(() => setFavorite(id, next), TIMEOUTS.saveMs, 'SAVE_TIMEOUT'); } catch { failToast(COPY.favoriteError); return null; }
   if (!updated) return null;
   const removed = lib().favoritesOnly && next === 0 && it;
   if (it) {
@@ -80,7 +83,7 @@ export async function toggleFavorite(id, current) {
 /** Rename; resolves with the updated palette (or null on failure). */
 export async function renameTo(id, name) {
   let updated;
-  try { updated = await dbCall(() => renamePalette(id, name), TIMEOUTS.saveMs, 'SAVE_TIMEOUT'); } catch { showToast({ text: COPY.saveError, ms: TIMEOUTS.toastErrorMs, error: true }); return null; }
+  try { updated = await dbCall(() => renamePalette(id, name), TIMEOUTS.saveMs, 'SAVE_TIMEOUT'); } catch { failToast(COPY.renameError); return null; }
   if (!updated) return null;
   if (findItem(id)) setLib({ items: lib().items.map((x) => (x.palette.id === id ? { ...x, palette: updated } : x)) });
   const r = store.get().result;
@@ -94,7 +97,7 @@ export async function renameTo(id, name) {
 export async function removePalette(id, { from = 'library' } = {}) {
   const items = lib().items, index = items.findIndex((i) => i.palette.id === id);
   let rec;
-  try { rec = await dbCall(() => deletePalette(id), TIMEOUTS.saveMs, 'SAVE_TIMEOUT'); } catch { showToast({ text: COPY.saveError, ms: TIMEOUTS.toastErrorMs, error: true }); return; }
+  try { rec = await dbCall(() => deletePalette(id), TIMEOUTS.saveMs, 'SAVE_TIMEOUT'); } catch { failToast(COPY.deleteError); return; }
   if (!rec) return;
   const name = rec.palette.name;
   pendingUndo = { ...rec, index: index < 0 ? 0 : index };
@@ -106,8 +109,8 @@ export async function removePalette(id, { from = 'library' } = {}) {
   // focus: next tile's open button, else the previous, else the Undo button
   const rest = lib().items;
   const near = rest[index] || rest[index - 1];
-  showToast({ text: COPY.deleted(name), ms: TIMEOUTS.undoMs, action: { label: 'Undo', id: 'toast-undo', onClick: () => undoDelete() }, onClose: (reason) => { if (reason === 'timeout') pendingUndo = null; } });
-  announce(`${COPY.deleted(name)}. Undo available`);
+  showToast({ text: COPY.deleted(name), body: COPY.undoHint(isMac()), ms: TIMEOUTS.undoMs, action: { label: 'Undo', id: 'toast-undo', onClick: () => undoDelete() }, onClose: (reason) => { if (reason === 'timeout') pendingUndo = null; } });
+  announce(`${COPY.deleted(name)}. Undo available. ${COPY.undoHint(isMac())}`);
   if (near) focusTile(near.palette.id, 'open'); else toastActionButton()?.focus();
 }
 
@@ -115,7 +118,7 @@ export async function undoDelete() {
   const u = pendingUndo;
   if (!u) return false;
   pendingUndo = null; closeToast('action');
-  try { await dbCall(() => restorePalette({ palette: u.palette, thumbnail: u.thumbnail }), TIMEOUTS.saveMs, 'SAVE_TIMEOUT'); } catch { showToast({ text: COPY.saveError, ms: TIMEOUTS.toastErrorMs, error: true }); return false; }
+  try { await dbCall(() => restorePalette({ palette: u.palette, thumbnail: u.thumbnail }), TIMEOUTS.saveMs, 'SAVE_TIMEOUT'); } catch { failToast(COPY.restoreError); return false; }
   const current = lib();
   if (current.status === 'ready' && (!current.favoritesOnly || u.palette.favorite === 1)) {
     const items = [...current.items];
@@ -150,23 +153,13 @@ export async function exportNow() {
   return { count, fileName };
 }
 
-/** How many palettes in the file already exist (by id). Best effort, for the "were already in your library" note. */
-async function countExisting(text) {
-  try {
-    const ids = (JSON.parse(text).palettes || []).map((p) => p && p.id).filter((x) => typeof x === 'string').slice(0, 2000);
-    const found = await Promise.all(ids.map((id) => getPalette(id).then((p) => (p ? 1 : 0), () => 0)));
-    return found.reduce((a, b) => a + b, 0);
-  } catch { return 0; }
-}
-
 /** Import a JSON backup file. Resolves {imported, skipped, total, duplicates}; throws StorageError-like errors with .importKind. */
 export async function importFromFile(file) {
   if (!file || file.size > LIMITS.maxFileBytes) throw Object.assign(new Error('bad file'), { importKind: 'invalid' });
   const run = async () => {
     const text = await file.text();
-    const duplicates = await countExisting(text);
     const res = await importLibrary(text);
-    return { ...res, duplicates };
+    return { ...res, duplicates: res.existing };
   };
   try {
     const res = await dbCall(run, TIMEOUTS.importMs, 'IMPORT_TIMEOUT');

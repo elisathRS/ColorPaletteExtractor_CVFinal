@@ -127,7 +127,6 @@ export const COPY = Object.freeze({
   accuracyHint: 'Careful takes longer and may give steadier results.',
   accuracyLabels: { 1: 'Fast (1 try)', 3: 'Balanced (3 tries, recommended)', 5: 'Careful (5 tries)' },
   sizeLabel: (px) => (px === 200 ? '200 px (recommended)' : `${px} px`),
-  settingsSaveFailed: 'Couldn’t save the settings. They apply until you close this page.',
   settingsUnsaved: 'Couldn’t save the settings. They apply until you close this page.',
 });
 

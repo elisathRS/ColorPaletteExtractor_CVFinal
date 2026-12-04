@@ -29,11 +29,13 @@ Open http://localhost:8080. Do not open the HTML files with `file://`, because w
 
 `http-server` does not apply `public/_headers`. The CSP and cache headers are therefore not active locally. Check them on the deployed site (section 4).
 
+To run locally with the headers applied, use `npm run serve:test`. It starts `tests/server.mjs` on port 8090, applies `public/_headers` (unlike `http-server`) and returns 404 for unknown paths, with no SPA fallback. Playwright starts this server automatically.
+
 ## 3. Tests
 
 ```bash
-npm run test:unit                  # unit tests (node --test on tests/unit/*.test.mjs)
-npx playwright test --trace off    # end-to-end tests in Chromium. Chromium is pre-installed: do not run `playwright install`.
+npm run test:unit                  # unit tests: node tests/run-unit.mjs runs node --test on tests/unit/*.test.{mjs,cjs}. OPENCV_JS defaults to the vendored opencv.js
+npx playwright test --trace off    # end-to-end tests in Chromium, on the serve:test server (headers applied). Two projects: `chromium` and `webcam` (fake camera). Chromium is pre-installed: do not run `playwright install`.
 npm test                           # runs unit and then end-to-end
 ```
 
@@ -74,6 +76,8 @@ Drag the `public/` folder onto Netlify Drop. This site is not connected to the r
 ```bash
 node knowledge/netlify-deploy-engineer/examples/03-post-deploy-check/check-deploy.mjs https://SITE.netlify.app
 ```
+
+This script is for a real deploy only. Against a local server it fails 2 of its 11 checks, because the local server sends different cache headers.
 
 Expect `DEPLOY OK`. Then, in the browser:
 
