@@ -236,6 +236,7 @@ function retryExtract() { runExtract(++jobSeq); }
 function updatePalette() {
   const r = store.get().result;
   if (!r || r.mode !== 'unsaved' || !photo?.prepared) return;
+  if (r.saveStatus === 'saved') setResult({ saveStatus: 'idle' });          // a changed palette is unsaved again (kept when leaving)
   runExtract(++jobSeq, { k: r.k });
 }
 function retryEngineAndExtract() {
