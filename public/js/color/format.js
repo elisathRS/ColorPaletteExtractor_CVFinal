@@ -74,7 +74,7 @@ export function describeColor(rgb) {
   const tone = l < 0.3 ? 'dark ' : l > 0.7 ? 'light ' : '';
   if (s < 0.12) return tone ? tone + 'gray' : 'gray';
   let name;
-  if (h < 15 || h >= 345) name = 'red';
+  if (h < 10 || h >= 345) name = 'red';
   else if (h < 40) name = l < 0.45 && s < 0.9 ? 'brown' : 'orange';
   else if (h < 65) name = 'yellow';
   else if (h < 160) name = 'green';
@@ -85,9 +85,11 @@ export function describeColor(rgb) {
   return tone + name;
 }
 
-/** Accessible name of a swatch: 'Color 1 of 4: dark teal, #264653, 31% of the image'. index is 0-based. */
+/** Accessible name (ux-spec 6.4): 'Color 1 of 5, #E76F51, orange, 31 percent'. index is 0-based; shares under 0.5% read 'less than 1 percent'. */
 export function swatchAccessibleName(color, index, total) {
-  return `Color ${index + 1} of ${total}: ${describeColor(color.rgb)}, ${color.hex || formatHex(color.rgb)}, ${formatShare(color.share)} of the image`;
+  const pct = Math.max(0, Math.min(1, Number(color.share) || 0)) * 100;
+  const share = pct < 0.5 ? 'less than 1 percent' : Math.round(pct) + ' percent';
+  return `Color ${index + 1} of ${total}, ${color.hex || formatHex(color.rgb)}, ${describeColor(color.rgb)}, ${share}`;
 }
 
 /** Text copied by the "Copy" action: '#E76F51 · rgb(231, 111, 81) · 31%'. */
