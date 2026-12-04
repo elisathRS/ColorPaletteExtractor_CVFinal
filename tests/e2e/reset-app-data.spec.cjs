@@ -133,7 +133,9 @@ test.describe('Reset app data', () => {
     await expect(page.locator('#btn-settings-reset-data')).toBeVisible();
     await expect(page.locator('#btn-settings-reset-data')).toHaveText(/Reset app data/);
     const check = async (label) => {
+      // the dialog's open transition is not always listed in getAnimations(): settle before sampling colors (axe is not loosened)
       await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
+      await page.waitForTimeout(1000);
       const r = await new AxeBuilder({ page }).withTags(TAGS).analyze();
       expect(r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`), `axe on ${label}`).toEqual([]);
     };
