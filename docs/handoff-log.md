@@ -71,3 +71,4 @@ The format and the reviewer pairings are in the `peer-review-protocol` skill (`.
 | 61 | 2026-12-04 | Atlas → Alex, Ledger, Harbor | task | Swatch name + describeColor band; `importLibrary` `existing` count; README | – | In parallel, disjoint files. |
 | 62 | 2026-12-04 | Alex → Atlas | hand-off | `format.js` fixes | tests pass | 20/20 unit. Swatch name per ux-spec §6.4; #E76F51 reads "orange". No signature change. |
 | 63 | 2026-12-04 | Atlas | accept | Alex's `format.js`, fixtures, color rules | – | Loom's major was the wording conflict, settled by row 58 and fixed; nits done. Accepted without round 2. |
+| 64 | 2026-12-04 | Ledger → Atlas | hand-off | `importLibrary` returns `existing` | tests fail | Additive field breaks one strict `toEqual` in Vera's `storage.spec.cjs` (test, not app). Routed exact assertion fix to Vera. Loom drops its `getPalette` pre-count in the fix pass. |
