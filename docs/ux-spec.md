@@ -242,7 +242,9 @@ still finishes the task.
 | `reset-error` | error | Any other failure | Dialog inline | T: Couldn’t reset the library. Close other tabs and reload the page. · Btn: Reload, Cancel | Reload | – | Couldn’t reset the library |
 | `storage-unknown` | idle | `navigator.storage.estimate` missing | In Repair, storage row | T: Storage details aren’t available in this browser. | – | – | – |
 
-### 3.8 Timeout table (single source for Loom's `config.js`)
+### 3.8 Timeout and toast timings (single source for Loom's `config.js`)
+
+If a row elsewhere in this spec gives a different number, this table wins.
 
 | Wait | Limit | Leads to |
 |---|---|---|
@@ -256,17 +258,34 @@ still finishes the task.
 | Save | 10 s | `save-error` |
 | Export, import | 15 s | `export-error`, `import-failed` |
 | Reset library | 10 s | `reset-blocked` |
-| Undo window | 6 s | Delete is committed |
-| Copy toast | 2 s | Toast closes |
+| Undo window (`deleted` toast) | 6 s | Toast closes, Undo gone (delete already stored) |
+| Copy toasts (`copied`, `copied-rgb`, `copied-all`) | 2 s | Toast closes |
+| `copy-error` toast | 5 s | Toast closes |
+| `restored`, `renamed`, `engine-restarted`, `reset-done` toasts | 3 s | Toast closes |
+| `saved`, `export-done`, `import-done` toasts | 6 s | Toast closes |
+| "Copied" tag beside HEX | 1.5 s | Tag disappears |
+
+Toasts and banners are not live regions; the text goes to `#status`. Toasts pause while hovered or focused.
+
+### 3.10 Feedback while a dialog is open
+A modal `<dialog>` makes the page behind inert, so a toast there would be missed or unreachable. Rule: an action that starts **inside** `#sheet-settings`,
+`#sheet-repair`, `#dialog-reset` or `#dialog-rename` reports its result in that dialog's inline feedback line (`data-role="feedback"`), next to the button
+that was pressed, and keeps it until the dialog closes or the next action. This covers `engine-restarted` ("Color engine restarted"), `export-done`
+("Library exported") including "Export first" in `reset-step-1`, `reset-blocked`, `reset-error` and `rename-empty`. The same text still goes to `#status`.
+Results that happen after a dialog closes (`renamed`, `reset-done`) use the toast. As a backup, the toast region is a top-layer popover, so a toast
+raised while a dialog is open is still visible above it.
 
 ### 3.9 Differences from `states.json` (the checked example)
+Decided by Atlas:
 1. Camera permission limit: **15 s** here (00 §4.2 and skill `browser-image-acquisition`); `states.json` says 20 s.
-2. `engine-failed` offers **Try again** (restart the worker, 00 §4.1 step 4) and Open Repair; `states.json` offers only Reload. Reload stays in How to recover.
-3. `camera-denied` adds Try again. `unsupported-file` is inline, not a toast (an error needs to stay long enough to read).
-4. New states: `engine-offline`, `engine-restarting`, `engine-restarted`, `unsupported-file`, `extract-error`, `saving`, `save-error`, `library-loading`,
+2. `engine-failed` offers **Try again** (restart the worker, 00 §4.1 step 4) and **Open Repair**; `states.json` offers only Reload. Reload stays in How to recover.
+3. Delete is immediate in storage; Undo restores through `restorePalette`. There is no pending-delete state.
+4. After a `reset-blocked` timeout the copy says "Close other tabs of this app, then try again." and that the library will be reset once they close.
+5. `camera-denied` adds Try again. `unsupported-file` is inline, not a toast (an error needs to stay long enough to read).
+6. New states: `engine-offline`, `engine-restarting`, `engine-restarted`, `unsupported-file`, `extract-error`, `saving`, `save-error`, `library-loading`,
    `db-open-failed`, `db-version-error`, `rename-*`, `favorite-*`, `copy-*`, export and import states, camera-insecure/ready/none/busy/unavailable, and the
    reset states.
-5. Undo toast is 6 s (HIG example), longer than the 4 s default toast. All other toasts: 2 to 6 s as listed.
+7. Undo toast is 6 s (HIG example), longer than the 4 s default toast. All other toasts: see 3.8.
 
 ## 4. Repair screen (`#sheet-repair`)
 
