@@ -128,9 +128,38 @@ Expect `DEPLOY OK`. Then, in the browser:
 
 **How to recover.** Open the app and click the **Repair** button (wrench icon at the top). It can restart the engine, export the library to a file, or reset the library. Export before you reset: a reset deletes every saved palette in this browser. The steps are also on `/how-it-works.html`. For developers, see `docs/05-troubleshooting-hangs-devtools.md`.
 
-## 6. How the team was built
+## 6. How the team was built: the orchestrator's summary
 
-This project was built by a team of Claude Code agents, coordinated by the orchestrator Atlas. Each agent owns one layer, hands work back through the orchestrator, and goes through peer review before acceptance. The rules are in `CLAUDE.md`, the roles in `docs/expert-roster.md`, and the hand-off and review log in `docs/handoff-log.md`.
+This project was built by a team of Claude Code agents, coordinated by the orchestrator **Atlas**. Each agent owns one layer, hands work back through the orchestrator, and goes through peer review before acceptance. The rules are in `CLAUDE.md`, the roles in `docs/expert-roster.md`, and every task, hand-off, review verdict and decision is logged in `docs/handoff-log.md` (rows 1–112).
+
+**How it ran.** The owner gave the build request to Atlas. Atlas ran in the main Claude Code session (as the owner asked) and launched each expert as its own subagent with the Agent tool, several in parallel whenever their inputs were ready. Experts never talked to each other directly: each one returned a hand-off report (Summary · Files · Tests · Interfaces · Risks · Next) to Atlas, and Atlas passed files and summaries to the next expert in a task card.
+
+### Who did what
+
+| Agent | Persona | Model | What they built | Reviewed by |
+|---|---|---|---|---|
+| `orchestrator` | Atlas | opus | Plan, worker-internal contract, task cards, decisions, acceptance, the hand-off log, local proof run, merge to `main` | – |
+| `opencvjs-expert` | Iris | opus | OpenCV.js k-means pipeline: `public/worker/extract-palette.js`, `color-convert.js`, its unit test, `docs/01` §5.1 | Alex (color), Forge (memory) |
+| `webassembly-expert` | Forge | opus | `public/cv.worker.js`, `js/compute/cv-client.js` (watchdog, restart), both `protocol.js` files | Iris |
+| `indexeddb-expert` | Ledger | sonnet | `public/js/storage/*`: schema v1, repos, quota, export/import, reset | Vera |
+| `color-science-expert` | Alex | sonnet | `js/color/format.js` (HEX, Lab, contrast, color names), the four-color test fixture, `docs/color-rules.md` | Loom |
+| `ux-designer-apple-hig` | Wren | sonnet | `docs/ux-spec.md`: flows, every state, copy, accessibility, Repair and Reset app data | Sable |
+| `ui-designer-apple-liquid-glass` | Sable | sonnet | `public/css/app.css` (Liquid Glass on chrome only), `docs/ui-spec.md` | Wren |
+| `frontend-engineer` | Loom | sonnet | `index.html`, `how-it-works.html`, `resources.html`, `js/main.js`, `js/app/*`, `js/image/*`, `js/ui/*`; later the Reset app data button and the course-guide link | Wren, Sable |
+| `qa-test-engineer` | Vera | sonnet | Playwright and unit tests (k-means fixture, persistence, two-tab upgrade, leak, protocol parity, a11y, Reset app data), test server, samples | Forge |
+| `netlify-deploy-engineer` | Harbor | haiku | Vendored OpenCV.js 4.13.0, `netlify.toml`, `public/_headers`, this README | Forge, Vera |
+| `meta-agent` | Quill | sonnet | Maintains the agent and skill files; not launched during this build (its follow-ups are listed in log row 99) | – |
+
+### Where work was handed over
+
+1. **Design (parallel):** Wren ∥ Sable ∥ Alex. Wren and Sable reviewed each other's specs (two rounds each).
+2. **Engine (parallel):** Iris ∥ Forge ∥ Ledger ∥ Harbor ∥ Vera, all working to the contract Atlas fixed first (log row 4). Cross-reviews: Alex and Forge → Iris, Iris → Forge, Vera → Ledger, Forge → Harbor.
+3. **App:** Atlas passed the accepted specs, CSS, engine and storage to Loom (row 32). Wren and Sable reviewed Loom's app in two rounds.
+4. **Tests:** Vera built the full end-to-end suite on the assembled app. Forge reviewed it, found blind tests, and Vera rebuilt them (rows 79–85).
+5. **Release:** Atlas ran the local proof with `npx http-server public -p 8080` and pushed to `main` (rows 98–99).
+6. **After release:** at the owner's request, Wren (copy) → Loom (button) → Vera (tests) added **Reset app data** (rows 100–109), and Loom added the course guide link to Resources (rows 110–112).
+
+**Results:** 28/28 unit tests and 84/84 browser tests pass. The final reviews were APPROVE or APPROVE WITH NITS, and every nit was fixed before Atlas accepted the work.
 
 ## 7. Known limitations
 

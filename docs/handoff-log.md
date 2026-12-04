@@ -120,3 +120,4 @@ The format and the reviewer pairings are in the `peer-review-protocol` skill (`.
 | 110 | 2026-12-04 | Atlas → Loom | task | Add the course project guide (https://cvfinal-doc-scanner.netlify.app/guide/) to Resources, per the owner | – | Rubric: Resources must list "the guide". |
 | 111 | 2026-12-04 | Loom → Atlas | hand-off | `public/resources.html`: one `<li>` first in "Source code and project guides"; a11y spec 7/7 | – | Plain external link; CSP unaffected. |
 | 112 | 2026-12-04 | Atlas | accept | Course guide link | ACCEPTED | One-line link; Atlas checked the diff, no peer review needed. Merged to `main`. |
+| 113 | 2026-12-04 | Atlas | decision | Orchestrator's summary of who did what, per the owner | – | Atlas wrote README §6 (who did what, models, reviewers, hand-off path); it summarises this log. Merged to `main`. |
