@@ -1,6 +1,7 @@
 // public/cv.worker.js: the OpenCV.js engine. Classic worker (opencv.js is UMD and needs importScripts).
 // Owner: Forge. Protocol v1: docs/00-architecture.md §5 (constants in /worker/protocol.js).
-// Rules: never `await cv` / resolve with cv / assign cv.onRuntimeInitialized. Module is configured BEFORE importScripts.
+// Rules: cv is a thenable, so it is never awaited or used to resolve a Promise, and its runtime hook is never reassigned.
+// Module is configured BEFORE importScripts.
 // One job at a time: every handler is synchronous, so messages are processed strictly in order.
 /* global cv, importScripts */
 'use strict';
