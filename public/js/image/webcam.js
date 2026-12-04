@@ -1,6 +1,12 @@
 // Webcam: one frame, then stop every track. getUserMedia may never settle (user ignores the prompt) -> timeout.
 import { TIMEOUTS } from '../app/config.js';
-import { CAMERA_STATE_BY_ERROR } from '../ui/copy.js';
+
+// Camera error name -> ux-spec 3.6 state id.
+const CAMERA_STATE_BY_ERROR = Object.freeze({
+  NotAllowedError: 'camera-denied', SecurityError: 'camera-denied', PermissionDeniedError: 'camera-denied',
+  NotFoundError: 'camera-none', DevicesNotFoundError: 'camera-none',
+  NotReadableError: 'camera-busy', TrackStartError: 'camera-busy',
+});
 
 export const cameraSupported = () => !!(window.isSecureContext && navigator.mediaDevices?.getUserMedia);
 

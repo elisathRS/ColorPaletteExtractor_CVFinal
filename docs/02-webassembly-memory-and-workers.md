@@ -115,35 +115,48 @@ empty or throws. Rules:
 ### 3.3 Architecture for this app
 
 ```
-main thread (UI)                              cv.worker.js (classic worker)
-────────────────                              ───────────────────────────────
-file input / webcam frame                     self.Module = { onRuntimeInitialized → post 'cv-ready' }
-  → createImageBitmap(file)                   importScripts('/vendor/opencv-4.13.0/opencv.js')
-  → (optional) downscale on OffscreenCanvas
-  → ImageData                                 onmessage {type:'extract', id, width, height, buffer, k, opts}
-  postMessage(msg, [imageData.data.buffer]) ─▶   imageData = new ImageData(new Uint8ClampedArray(buffer), w, h)
-                                                 result = extractPalette(imageData, k, opts)   // try/finally delete
-  ◀───────────────────────────────────────────  postMessage({type:'result', id, colors, compactness, ms})
-render swatches, save to IndexedDB               on exception: postMessage({type:'error', id, message})
+main thread (UI)                                  cv.worker.js (classic worker)
+────────────────                                  ───────────────────────────────────────────────────────────
+file input / webcam frame                         self.Module = { onRuntimeInitialized, onAbort }      // BEFORE importScripts
+  → createImageBitmap(file)                       importScripts(opencv.js, worker/protocol.js,
+  → downscale to ≤ maxSide (canvas)                             worker/color-convert.js, worker/extract-palette.js)
+  → ImageData                                     runtime + scripts + checks OK → {v:1, type:'cv-ready', opencv, loadMs}
+CvClient.extract(imageData, params)               otherwise                     → {v:1, type:'cv-error', message}
+  postMessage({v:1, type:'extract', id, width, height, buffer,
+              params:{k, colorSpace, attempts, alphaThreshold}},
+              [imageData.data.buffer])  ─────────▶  onmessage: validate envelope, w*h ≤ 4096², byteLength = w*h*4
+                                                    onStage = (s) => post {v:1, type:'progress', id, stage:s}
+                                                    out = extractPalette(new Uint8ClampedArray(buffer), w, h,
+                                                                         params, onStage)    // try/finally delete
+  ◀──────────────────────────────────────────────  {v:1, type:'result', id, colors, compactness, sampled, ms}
+render swatches, save to IndexedDB                  on throw: {v:1, type:'error', id, code, message}
+                                                    code: BAD_INPUT | KMEANS_FAILED | NOT_READY | OOM (| PROTOCOL)
 ```
 
 Implementation (Forge, wave 1): `public/cv.worker.js`, `public/js/compute/cv-client.js`, and the constants in
-`public/js/compute/protocol.js` / `public/worker/protocol.js` (byte-identical literal between `BEGIN/END PROTOCOL`).
+`public/js/compute/protocol.js` / `public/worker/protocol.js` (the text between the `// BEGIN PROTOCOL` and `// END PROTOCOL` markers is identical in both files; the wrappers differ:
+`export const PROTOCOL` vs `self.PROTOCOL`).
 
 **Worker (`cv.worker.js`)**
 - Sets `self.Module = { onRuntimeInitialized, onAbort }` **before** `importScripts(opencv.js, worker/protocol.js,
   worker/color-convert.js, worker/extract-palette.js)`. `cv-ready` is posted only when the runtime is initialized **and** all
   scripts have loaded **and** `cv.Mat`/`cv.kmeans` exist, `TermCriteria_EPS`/`_MAX_ITER` are non-zero and `self.extractPalette` exists.
   Otherwise it posts `cv-error`. An `importScripts` failure, an init-time `abort()` and an unhandled rejection before ready all become `cv-error`.
+  Right after `importScripts`, if `self.cv` is a function (MODULARIZE factory) or a `Promise`, it posts `cv-error`
+  "unsupported opencv.js build shape" at once and never awaits it. (In 4.13.0 `self.cv` is the Module object, a non-Promise thenable.)
 - Validates the envelope (`v`, `type`, `id`) → `PROTOCOL`. Answers `ping` even before ready (liveness). Before ready, `extract`/`info` → `NOT_READY`.
+- `extract` with `width*height > 4096*4096` → `BAD_INPUT` before any Mat is allocated (same cap as `LIMITS.maxPixels` in the pipeline).
 - Handlers are synchronous, so jobs are strictly one at a time. Progress: `received` (worker), `preprocessed`/`clustering` (pipeline), `done`.
 - Copies `colors` into plain arrays before posting (no heap views). OOM (`.code === 'OOM'`, `abort(`, "Cannot enlarge memory", `bad_alloc`…)
   marks the runtime dead; every later job gets `OOM` until the client respawns it.
-- `heapBytes` = `cv.HEAP8.length` (exposed on the Module in 4.13.0).
+- `heapBytes` = `cv.HEAP8.length` (fallback `cv.HEAPU8.length`; both exposed on the Module in 4.13.0, `wasmMemory` is not exported).
 
 **Client (`CvClient`)**
 - One request on the wire at a time (FIFO). A request's timer starts when it is **sent**, so a `ping` queued behind a long
   extraction can't kill a healthy worker. Queued requests are bounded by the ready timeout or the in-flight watchdog.
+- `ping` bypasses the ready gate: while `loading`/`restarting` it is sent ahead of queued `extract`/`info`. A pre-ready ping
+  that times out rejects with `TIMEOUT` only (no respawn: `importScripts` can block the worker's event loop for seconds and the
+  30 s ready timeout owns loading). After `cv-ready`, a ping timeout means terminate + respawn.
 - Watchdog/crash/OOM after ready → `terminate()`, reject in-flight **and queued** requests with the cause code, respawn
   (status `restarting`). At most 3 automatic respawns per 60 s, then status `error` until `restart()`.
 - Load failure (`LOAD_TIMEOUT`, `LOAD_FAILED`, `WORKER_CRASHED` before ready) → status `error`, **no automatic respawn**

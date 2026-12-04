@@ -133,12 +133,7 @@ export const RECOVER_STEPS = Object.freeze([
 ]);
 export const RECOVER_OUTRO = 'Your library lives only in this browser on this device. No copy exists on a server.';
 
-// Camera error name -> state id (ux-spec 3.6).
-export const CAMERA_STATE_BY_ERROR = Object.freeze({
-  NotAllowedError: 'camera-denied', SecurityError: 'camera-denied', PermissionDeniedError: 'camera-denied',
-  NotFoundError: 'camera-none', DevicesNotFoundError: 'camera-none',
-  NotReadableError: 'camera-busy', TrackStartError: 'camera-busy',
-});
+// Camera state id -> text (error name mapping lives in image/webcam.js).
 export const CAMERA_TEXT = Object.freeze({
   'camera-no-answer': COPY.cameraNoAnswer, 'camera-denied': COPY.cameraDenied, 'camera-none': COPY.cameraNone,
   'camera-busy': COPY.cameraBusy, 'camera-unavailable': COPY.cameraUnavailable,

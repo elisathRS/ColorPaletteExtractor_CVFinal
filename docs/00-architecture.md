@@ -195,14 +195,15 @@ Every message is a plain, structured-cloneable object:
 - `v`: protocol version. The receiver rejects unknown versions with `error{code:'PROTOCOL'}`.
 - `id`: present on request/response pairs (`crypto.randomUUID()` on the main side). Responses echo it.
   The client drops responses whose `id` is no longer pending (stale after a timeout or a newer job).
-- The constants live in `js/compute/protocol.js` (ES module) and `worker/protocol.js` (classic copy). A unit test
-  asserts that the two files define identical constants.
+- The constants live in `js/compute/protocol.js` (ES module, `export const PROTOCOL`) and `worker/protocol.js` (classic copy,
+  `self.PROTOCOL`). The files are **not** byte-identical overall (headers and wrappers differ); the text between the
+  `// BEGIN PROTOCOL` and `// END PROTOCOL` markers is identical, and `tests/unit/protocol-parity.test.mjs` asserts that.
 
 ### 5.2 Main → Worker
 
 | type | Payload | Transfer list | Notes |
 |---|---|---|---|
-| `extract` | `id, width, height, buffer: ArrayBuffer (RGBA), params: { k, colorSpace: 'lab'\|'rgb', attempts, alphaThreshold }` | `[buffer]` | `buffer` is detached on the main side after sending. Image is already ≤ `maxSide` |
+| `extract` | `id, width, height, buffer: ArrayBuffer (RGBA), params: { k, colorSpace: 'lab'\|'rgb', attempts, alphaThreshold }` | `[buffer]` | `buffer` is detached on the main side after sending. Image is already ≤ `maxSide`. `width*height > 4096*4096` → `BAD_INPUT` |
 | `ping` | `id` | – | Health check. Expect `pong` within 2 s, otherwise treat the worker as stuck |
 | `info` | `id` | – | Build info, heap size (`cv.HEAP8.length`) for the repair screen |
 
@@ -249,7 +250,9 @@ Error codes: `NOT_READY` (job before `cv-ready`), `BAD_INPUT` (size mismatch, em
 Client-side error codes (raised by `CvClient` only, **not** on the wire, so no version bump): `TIMEOUT` (watchdog),
 `LOAD_TIMEOUT` (no `cv-ready` in 30 s), `LOAD_FAILED` (`cv-error`), `WORKER_CRASHED` (worker `error` event or script 404),
 `RESTARTED` (pending when `restart()` was called), `DISPOSED`. They are listed in `PROTOCOL.CLIENT_ERR` in both `protocol.js` files.
-The worker answers `ping` even before `cv-ready`. Timers start when a request is sent (one request on the wire at a time).
+The worker answers `ping` even before `cv-ready`, and `CvClient` sends a `ping` while `loading`/`restarting` (it bypasses the
+ready gate; `extract`/`info` wait for `cv-ready`). A ping that times out before `cv-ready` rejects with `TIMEOUT` but does not
+respawn (the 30 s ready timeout owns loading). Timers start when a request is sent (one request on the wire at a time).
 
 ## 6. Cross-cutting rules (summary of 01–05)
 
