@@ -79,18 +79,18 @@ the Back button (`#/extract`, `#/library`, `#/palette/<id>`, `#/camera`). No ser
 | `#start-message` | Inline message area on the start view (unsupported file, camera problems) | |
 | `#view-camera` | Full-screen camera | `h1` "Camera" |
 | `#camera-preview` | `<video>` (muted, `playsinline`) | |
-| `#btn-capture` | "Take photo" (primary) | |
+| `#btn-capture` | "Take photo" (primary) | Always has the visible text label "Take photo", not an icon-only shutter (Sable keeps contrast of the label on the live video) |
 | `#btn-camera-cancel` | "Cancel" | Esc does the same |
 | `#camera-message` | Permission and device problems, with actions | |
 | `#view-result` | Result of an extraction (mode `unsaved`) and a saved palette (mode `saved`, `#/palette/<id>`) | `h1` `#result-title` is the palette name in saved mode and "Your palette" in unsaved mode. `data-mode="unsaved\|saved"` |
-| `#result-photo` | The photo (solid, true color, never tinted) | `alt` = "Your photo". In saved mode with no preview: placeholder (see 2.4) |
-| `#result-status` | Inline status next to the palette ("Finding colors…", "6 colors found", errors) | Mirrors the live region text |
+| `#result-photo` | The photo (solid, true color, never tinted) | `alt` = "Your photo". In saved mode with no preview: placeholder (see 2.4). Nothing is ever drawn over it |
+| `#result-status` | Inline status beside or under the photo and next to the palette ("Reading photo…", "Finding colors…", "6 colors found", errors) | Never over the photo. Plain text, not a live region (the same text goes to `#status`) |
 | `#palette-list` | `<ul>` of swatches | `aria-label="Palette, 6 colors"` |
-| `.swatch` (one `<li>` each) | Swatch component. See 2.3 | `data-index`, `data-hex` |
+| Swatch (one `<li>` of `#palette-list` each) | Swatch component. See 2.3 | `data-index`, `data-hex`. Classes: see ui-spec crosswalk |
 | `#btn-copy-all` | "Copy all" (copies HEX list) | |
 | `#field-name`, `#input-name` | Palette name (label "Name") | Unsaved mode only; saved mode uses Rename |
-| `#stepper-k`, `#btn-update` | "Colors" stepper and "Update palette" | |
-| `#btn-save` | "Save to library" (primary, unsaved mode) | Becomes "Saved" (`aria-disabled="true"`, stays focusable) after success |
+| `#stepper-k`, `#btn-update` | "Colors" stepper (minus, value, plus; 2 to 12) on the result view, and "Update palette" | Not the same control as Settings `#set-k`, which is a range slider with a value label |
+| `#btn-save` | "Save to library" (primary, unsaved mode) | Becomes "Saved" (`aria-disabled="true"`, stays focusable) after success. Look: full opacity, a check mark before the label, not dimmed (it must not look disabled or broken). It is a confirmation, not an action |
 | `#btn-new-photo` | "Choose another photo" | Becomes the primary button after saving |
 | `#btn-result-favorite`, `#btn-result-rename`, `#btn-result-delete` | Saved-mode actions | Same behavior as library tile actions |
 | `#view-library` | The library | `h1` `#library-title` |
@@ -98,11 +98,12 @@ the Back button (`#/extract`, `#/library`, `#/palette/<id>`, `#/camera`). No ser
 | `#library-count` | "12 palettes" | |
 | `#filter-favorites` | Toggle "Favorites only" | `aria-pressed` |
 | `#library-grid` | `<ul>` of tiles | |
-| `.tile` (one `<li>` each) | Library tile | `data-id`. Buttons: open, favorite (`aria-pressed`), rename, delete |
+| Library tile (one `<li>` of `#library-grid` each) | Library tile | `data-id`. Buttons: open, favorite (`aria-pressed`), rename, delete. Classes: see ui-spec crosswalk |
 | `#library-empty` | Empty library card | Buttons "Choose photo", "Use camera" |
 | `#library-loading` | "Loading library…" | |
 | `#btn-export`, `#btn-import`, `#input-import` | Export and Import (the file input is hidden like `#file-input`, accepts `.json`) | |
-| `#toast-region` | Container for one toast | `#toast` inside it; Undo button `#toast-undo` |
+| `#toast-region` | Container for one toast | `#toast` inside it; Undo button `#toast-undo`. Not a live region. It is a top-layer popover (`popover="manual"`, shown with `showPopover()`), so it can sit above an open `<dialog>`; but see 3.10: feedback for actions inside a dialog is inline |
+| Dialog feedback line (no id) | One inline line inside each of `#sheet-settings`, `#sheet-repair`, `#dialog-reset`, `#dialog-rename` | `data-role="feedback"`, plain text, not a live region (the text also goes to `#status`). See 3.10 |
 | `#status` | The one polite live region (`role="status"`, `aria-live="polite"`, `aria-atomic="true"`), visually hidden | Always in the DOM from first paint |
 | `#status-urgent` | The one assertive region (`role="alert"`), visually hidden | Rarely used. See 6.3 |
 | `#sheet-settings` | `<dialog>` Settings | Controls: `#set-k`, `#set-space`, `#set-size`, `#set-accuracy`, `#btn-settings-reset`, `#btn-settings-done` |
@@ -115,12 +116,13 @@ the Back button (`#/extract`, `#/library`, `#/palette/<id>`, `#/camera`). No ser
 ### 2.3 Swatch (one component on the result, the library tile and the saved view)
 Anatomy: a solid color chip (true color, no blur, no tint, no opacity), the HEX text, RGB text, share bar and share %. Text color on the chip is chosen
 automatically (black or white) by Alex's contrast helper, never lower than 4.5:1.
-- Chip is a `<button class="swatch-copy">`. A click or Enter or Space copies HEX. Accessible name: see 6.4. `aria-describedby` points to the hidden hint
+- The chip is a `<button>` (the swatch chip). A click or Enter or Space copies HEX. Accessible name: see 6.4. `aria-describedby` points to the hidden hint
   "Copies the HEX code".
 - A second button "Copy RGB" per swatch (`aria-label="Copy RGB for color 1"`) is the keyboard and touch equivalent of Apple's long-press. No
-  long-press-only feature exists.
+  long-press-only feature exists. Class names for both: ui-spec crosswalk.
 - Visible text always shows: `#E76F51`, `rgb(231, 111, 81)`, `31%` (rounded to whole numbers; under 1% shows "<1%"). The share bar is decoration (`aria-hidden`).
-- States: default, hover, focus-visible, copied (the HEX label briefly reads "Copied" for 1.5 s; the toast and live region also say it).
+- States: default, hover, focus-visible, copied. When copied, a "Copied" tag appears **beside** the HEX text for 1.5 s (the HEX text stays visible and
+  selectable, never replaced); the toast and live region also say it.
 - The palette list is ordered by share, largest first (color object contract).
 - Library tiles use a **palette strip** with proportional widths and the same names, not full swatches.
 
@@ -146,7 +148,7 @@ rest of the UI. This mirrors `states.json`; differences are listed in 3.9.
 | `engine-failed` | error | `cv-error` or the 30 s limit | Banner with buttons | T: The color engine didn’t start. Try again, or open Repair. · Btn: Try again, Open Repair | Try again re-creates the engine and goes back to `engine-loading`. Open Repair opens `#sheet-repair` | – | The color engine didn’t start |
 | `engine-offline` | error | Engine load fails and `navigator.onLine` is false | Banner | T: You’re offline, so the color engine can’t load. Connect to the internet and try again. · Btn: Try again | Try again | – | You’re offline. The color engine can’t load |
 | `engine-restarting` | waiting | Restart engine (Repair), or auto-restart after an extraction timeout or a memory error | Inline status in the Repair sheet, or the banner if the sheet is closed | T: Restarting color engine… | – | 30 s → `engine-failed` | Restarting color engine |
-| `engine-restarted` | success | `cv-ready` after a restart that the user asked for | Toast, 3 s | T: Color engine restarted | – | – | Color engine restarted |
+| `engine-restarted` | success | `cv-ready` after a restart that the user asked for | Inline in the Repair sheet if it is open (3.10), else toast (3 s) | T: Color engine restarted | – | – | Color engine restarted |
 
 ### 3.2 Photo and extraction
 
@@ -184,13 +186,13 @@ If the photo has fewer distinct colors than the number requested, show the color
 
 | id | kind | Trigger | User sees (where) | Copy | Recovery | Timeout → next | Announce |
 |---|---|---|---|---|---|---|---|
-| `deleted` | success | Delete on a tile or the saved view. **No confirmation alert** (common and undoable) | The tile disappears at once. Toast. Focus moves to the next tile's open button (else the previous, else `#toast-undo`) | T: Deleted “Sunset” · Btn: Undo | Undo button, or Ctrl/⌘+Z while the toast is visible | 6 s → the delete is committed to the database and the toast closes. The timer pauses while the toast has hover or focus. A second delete commits the first | Deleted Sunset. Undo available |
+| `deleted` | success | Delete on a tile or the saved view. **No confirmation alert** (common and undoable). The palette is deleted from storage at once (no pending-delete state); Undo calls `restorePalette` to put it back | The tile disappears at once. Toast. Focus moves to the next tile's open button (else the previous, else `#toast-undo`) | T: Deleted “Sunset” · Btn: Undo | Undo button, or Ctrl/⌘+Z while the toast is visible | 6 s → the toast closes and Undo is no longer offered (nothing more to commit). The timer pauses while the toast has hover or focus. A second delete replaces the toast: Undo restores only the latest one | Deleted Sunset. Undo available |
 | `restored` | success | Undo | The tile returns to its original position, scrolls into view and gets focus | T: Restored “Sunset” | – | – | Restored Sunset |
 | `renaming` | idle | Rename tapped | `#dialog-rename` with one field, prefilled and selected. Cancel / Save | T: Rename palette · field label: Name · Btn: Save, Cancel | Cancel or Esc closes with no change | – | – |
 | `rename-empty` | error | Save with an empty name | Inline under the field, `aria-describedby` and `aria-invalid="true"`, focus stays in the field | T: Enter a name for this palette. | Type a name | – | Enter a name for this palette |
 | `renamed` | success | Rename saved | Dialog closes, focus returns to that tile's Rename button | T: Renamed to “Forest” (toast, 3 s) | – | – | Renamed to Forest |
 | `favorite-on` / `favorite-off` | success | Favorite toggled | Button state flips (`aria-pressed`) | – (visual only) | Toggle again | – | Added “Sunset” to favorites / Removed “Sunset” from favorites |
-| `copied` | success | Swatch or Copy HEX | Swatch label reads "Copied" for 1.5 s, toast | T: Copied #E76F51 (toast, 2 s) | – | – | Copied #E76F51 |
+| `copied` | success | Swatch or Copy HEX | "Copied" tag beside the HEX text for 1.5 s, toast | T: Copied #E76F51 (toast, 2 s) | – | – | Copied #E76F51 |
 | `copied-rgb` | success | Copy RGB | Toast, 2 s | T: Copied rgb(231, 111, 81) | – | – | Copied rgb(231, 111, 81) |
 | `copied-all` | success | Copy all | Toast, 2 s | T: Copied 6 colors | – | – | Copied 6 colors |
 | `copy-error` | error | Clipboard write rejected | Toast, 5 s. The HEX text stays selectable | T: Couldn’t copy. Select the code and copy it yourself. | Select the text | – | Couldn’t copy |
@@ -201,7 +203,7 @@ If the photo has fewer distinct colors than the number requested, show the color
 |---|---|---|---|---|---|---|---|
 | `export-empty` | idle | Library has no palettes | Export is `aria-disabled` with a hint | T: Nothing to export yet. | Save a palette first | – | – |
 | `exporting` | waiting | Export tapped | Button shows "Exporting…" | T: Exporting… | – | 15 s → `export-error` | Exporting |
-| `export-done` | success | File handed to the browser's download | Toast, 6 s | T: Library exported · B: Saved as palettes-2026-12-04.json. Small preview pictures aren’t included. | – | – | Library exported, 12 palettes |
+| `export-done` | success | File handed to the browser's download | Toast, 6 s; inline in the Repair sheet or Reset dialog when started from there (3.10) | T: Library exported · B: Saved as palettes-2026-12-04.json. Small preview pictures aren’t included. | – | – | Library exported, 12 palettes |
 | `export-error` | error | Export throws or 15 s | Inline under the buttons | T: Couldn’t export the library. Try again. · Btn: Try again, Open Repair | Try again | – | Couldn’t export the library |
 | `importing` | waiting | A file was chosen | Button shows "Importing…" | T: Importing… | – | 15 s → `import-failed` | Importing |
 | `import-done` | success | Import written | Toast 6 s. New tiles appear. Focus stays on Import | T: Imported 12 palettes (add "· 3 were already in your library" when some matched by id) | – | – | Imported 12 palettes |
@@ -232,10 +234,10 @@ still finishes the task.
 | id | kind | Trigger | User sees (where) | Copy | Recovery | Timeout → next | Announce |
 |---|---|---|---|---|---|---|---|
 | `repair-open` | idle | `#btn-repair`, or Open Repair in a banner | `#sheet-repair` | See section 4 | – | – | – (dialog title is announced by the browser) |
-| `reset-step-1` | blocked | "Reset library…" in Repair | `#dialog-reset` step 1 (alert style). Default focus: Export first | T: Export your library first? · B: Resetting deletes all 12 saved palettes from this browser. This can’t be undone. · Btn: Export first, Continue, Cancel | Export first runs the export, then returns to this step. Cancel or Esc closes | – | Export your library first? |
+| `reset-step-1` | blocked | "Reset library…" in Repair | `#dialog-reset` step 1 (alert style). Default focus: Export first | T: Export your library first? · B: Resetting deletes all 12 saved palettes from this browser. This can’t be undone. · Btn: Export first, Continue, Cancel | Export first runs the export, then stays on this step and shows "Library exported. You can continue now." inline in the dialog (3.10; no toast behind the modal). Cancel or Esc closes | – | Export your library first? |
 | `reset-step-2` | blocked | Continue | Same dialog, step 2. Default focus: Cancel (the safe choice). The destructive button is last and uses the danger style | T: Delete all 12 palettes? · B: This removes every saved palette and preview from this browser. This can’t be undone. · Btn: Cancel, Delete all palettes | Cancel | – | Delete all 12 palettes? |
 | `resetting` | waiting | Delete all palettes | Dialog shows "Deleting…" and the buttons are disabled | T: Deleting… | – | 10 s → `reset-blocked` | Deleting |
-| `reset-blocked` | error | `onblocked` on delete, or 10 s | Dialog, inline | T: Close other tabs of this app, then try again. · Btn: Try again, Cancel | Close the tabs, then Try again | – | Close other tabs, then try again |
+| `reset-blocked` | error | `onblocked` on delete, or 10 s | Dialog, inline | T: Close other tabs of this app, then try again. · B: If you close them, the library will be reset then. · Btn: Try again, Cancel | A blocked delete may still complete when the other tab closes, so the library can reset on its own. Try again re-checks; on completion `reset-done` shows | – | Close other tabs, then try again |
 | `reset-done` | success | Database deleted and re-created | Dialog and Repair close. Start view or library shows `empty-library`. Toast | T: Library reset. It’s empty now. | – | – | Library reset. It’s empty now |
 | `reset-error` | error | Any other failure | Dialog inline | T: Couldn’t reset the library. Close other tabs and reload the page. · Btn: Reload, Cancel | Reload | – | Couldn’t reset the library |
 | `storage-unknown` | idle | `navigator.storage.estimate` missing | In Repair, storage row | T: Storage details aren’t available in this browser. | – | – | – |

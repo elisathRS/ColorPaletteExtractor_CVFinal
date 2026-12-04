@@ -44,7 +44,7 @@ Database **`palette-extractor`**, current version **1**.
 | `palettes` | keyPath `id` (UUID string from `crypto.randomUUID()`) | `createdAt`; `favorite`; `tags` (`multiEntry: true`) | The library |
 | `thumbnails` | keyPath `paletteId` | – | Small JPEG/WebP `Blob` preview (≈ 20–60 KB). Kept separate so listing palettes stays fast |
 | `settings` | keyPath `key` | – | `{ key: 'k', value: 6 }`, `colorSpace`, `maxSide`, `attempts`, `theme`, `persistAsked` … |
-| `history` | `autoIncrement: true` (out-of-line) | `at` | Event log: `{ at, type: 'extract'|'rename'|'delete'|'export'|'import', paletteId }` |
+| `history` | `autoIncrement: true` (out-of-line) | `at` | Event log: `{ at, type: 'save'|'rename'|'delete'|'restore'|'export'|'import', paletteId }` |
 
 Palette record (store plain data only; no class instances, no `cv.Mat`, no typed-array views into the Wasm heap):
 
@@ -230,7 +230,10 @@ Barrel `index.js` re-exports everything. Plain objects and Promises only. Failur
 
 - `db.js`: `openDB({version,timeoutMs})` (10 s timeout; fall-through `upgrade()`), shared `getDB()`, `closeDB()`, `deleteDatabase()`,
   `runTx(stores, mode, work)` (resolves on `complete`, a synchronous throw aborts the tx), `onDbEvent(cb)` with events
-  `blocked`, `versionchange`, `closed`, `error`. After `versionchange` the connection is closed and every later call rejects `VERSION` until reload.
+  `blocked`, `versionchange`, `closed`, `error`, `deleted` (`{late}`). After `versionchange` the connection is closed and every later call rejects `VERSION` until reload.
+  **`deleteDatabase()` caveat:** a delete request cannot be cancelled. If another tab blocks it, the call rejects `BLOCKED` after the timeout with
+  `err.pending = true`, but the request stays queued and **erases the library later, when the other tab closes**. When that happens
+  `onDbEvent` emits `{type:'deleted', late:true}` (`late:false` for a normal, in-time delete). The UI must tell the user the reset is still pending.
 - `palettes-repo.js`: `savePalette`, `getPalette`, `getThumbnail`, `listPalettes`, `countPalettes`, `renamePalette`, `setFavorite`, `deletePalette`, `restorePalette`.
   Save fills `id`, `schema:1`, `favorite:0`, `tags:[]`, timestamps, validates `name` and `colors[{rgb,hex,share}]`.
 - `settings-repo.js`: `SETTINGS_DEFAULTS` (one const), `getSettings`, `getSetting`, `setSettings`, `setSetting`.
@@ -240,8 +243,10 @@ Barrel `index.js` re-exports everything. Plain objects and Promises only. Failur
 - `export-import.js`: `exportLibrary()`, `exportToBlob()`, `importLibrary(json, {mode:'merge'|'replace'})`, `resetLibrary({deleteDb, keepSettings})`.
 
 Tested in Chromium (Playwright): reload persistence, one readwrite tx per save, favorite index count, export/import round trip, two-tab bump,
-`VersionError`, blocked timeout, quota mapping via a stubbed `put` that throws `QuotaExceededError`. *Unverified:* a real quota abort via CDP
-`Storage.overrideQuotaForOrigin` (a 1-byte override still let a 3 MB Blob save; the stub covers the mapping only).
+`VersionError`, blocked timeout, quota mapping via a stubbed `put` that throws `QuotaExceededError`.
+**Verified (real quota abort):** CDP `Storage.overrideQuotaForOrigin` with 1 MiB on the page origin, then saving a palette with a 2 MB random Blob
+thumbnail rejects `StorageError{code:'QUOTA'}` (cause `QuotaExceededError`); the palette count stays 0 (nothing half-saved); after removing the override
+the same save succeeds. Test: `tests/e2e/storage.spec.cjs`. (Earlier note: a 1-byte override did not stop a 3 MB save; use a realistic 1 MiB limit and an incompressible Blob.)
 
 ## Sources
 

@@ -32,7 +32,7 @@ export function toStorageError(e) {
   return new StorageError('UNKNOWN', msg || 'Storage error', e);
 }
 
-// ---- events: 'blocked' | 'versionchange' | 'closed' | 'error' ----------------------------------------
+// ---- events: 'blocked' | 'versionchange' | 'closed' | 'error' | 'deleted' ----------------------------------------
 const listeners = new Set();
 /** Subscribe to DB events. cb({type, ...detail}). Returns an unsubscribe function. */
 export function onDbEvent(cb) { listeners.add(cb); return () => listeners.delete(cb); }
@@ -121,17 +121,30 @@ export function closeDB() {
 /**
  * Delete the whole database (Repair screen). Closes our connection first. Rejects with BLOCKED after timeoutMs
  * if another tab keeps a connection open ('blocked' is emitted right away).
+ *
+ * CAVEAT: the browser cannot cancel an IDBFactory.deleteDatabase request. After the BLOCKED timeout the request stays
+ * queued and WILL delete the library as soon as the other tab closes its connection. So the rejected error carries
+ * `.pending = true`, and when the queued delete finally succeeds we emit onDbEvent({type:'deleted', late:true}).
+ * The UI should say "The reset is still waiting; closing the other tab will erase the library." (additive: old callers ignore both.)
  */
 export function deleteDatabase({ name = DB_NAME, timeoutMs = OPEN_TIMEOUT_MS } = {}) {
   closeDB();
   return new Promise((resolve, reject) => {
     if (typeof indexedDB === 'undefined') return reject(new StorageError('UNAVAILABLE', 'IndexedDB is not available.'));
-    let blocked = false;
+    let blocked = false, timedOut = false;
     const req = indexedDB.deleteDatabase(name);
-    const timer = setTimeout(() => reject(new StorageError('BLOCKED', 'Close other tabs of this app, then try again.')), timeoutMs);
+    const timer = setTimeout(() => {
+      timedOut = true;
+      const err = new StorageError('BLOCKED', 'Close other tabs of this app. The reset is still queued and will erase the library when they close.');
+      err.pending = true;
+      reject(err);
+    }, timeoutMs);
     req.onblocked = () => { blocked = true; emit('blocked'); };
-    req.onsuccess = () => { clearTimeout(timer); stale = false; resolve({ blockedFirst: blocked }); };
-    req.onerror = () => { clearTimeout(timer); reject(toStorageError(req.error)); };
+    req.onsuccess = () => {
+      clearTimeout(timer); stale = false;
+      if (timedOut) emit('deleted', { late: true }); else { resolve({ blockedFirst: blocked }); emit('deleted', { late: false }); }
+    };
+    req.onerror = () => { clearTimeout(timer); if (!timedOut) reject(toStorageError(req.error)); };
   });
 }
 
