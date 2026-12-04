@@ -174,6 +174,7 @@ export function openRepair({ opener } = {}) {
 // ---------------------------------------------------------------- Reset library (two steps)
 let resetCtx = { count: 0, mode: 'confirm', onDone: null };
 
+let resetStepAnnounce = false;
 function setResetStep(step) {
   const dlg = $('dialog-reset'), n = resetCtx.count;
   dlg.dataset.step = String(step);
@@ -184,12 +185,12 @@ function setResetStep(step) {
   resetCtx.mode = 'confirm';
   $('btn-reset-confirm').textContent = 'Delete all palettes';
   for (const id of ['btn-reset-export', 'btn-reset-continue', 'btn-reset-cancel', 'btn-reset-confirm']) $(id).disabled = false;
-  announce($('reset-title').textContent);
+  if (step !== 1 || resetStepAnnounce) announce($('reset-title').textContent);
 }
 
 function resetMessage(text, { mode, state = 'error' } = {}) {
   feedback($('reset-message'), text, state);
-  if (mode) { resetCtx.mode = mode; $('btn-reset-confirm').textContent = mode === 'reload' ? 'Reload' : 'Try again'; }
+  if (mode) { resetCtx.mode = mode; $('btn-reset-confirm').textContent = mode === 'reload' ? 'Reload' : mode === 'close' ? 'Close' : 'Try again'; }
 }
 
 export function initReset() {
@@ -200,9 +201,10 @@ export function initReset() {
   $('btn-reset-export').addEventListener('click', async () => {
     try { await exportNow({ quiet: true }); resetMessage(COPY.exportedContinue, { state: 'ok' }); $('btn-reset-continue').focus(); } catch { resetMessage(COPY.exportError); }
   });
-  $('btn-reset-continue').addEventListener('click', () => { setResetStep(2); $('btn-reset-cancel').focus(); });   // safe choice first
+  $('btn-reset-continue').addEventListener('click', () => { resetStepAnnounce = true; setResetStep(2); $('btn-reset-cancel').focus(); });   // safe choice first
   $('btn-reset-confirm').addEventListener('click', async () => {
     if (resetCtx.mode === 'reload') return location.reload();
+    if (resetCtx.mode === 'close') return closeDialog(dlg);
     for (const id of ['btn-reset-cancel', 'btn-reset-confirm', 'btn-reset-continue', 'btn-reset-export']) $(id).disabled = true;
     $('reset-body').textContent = COPY.resetting; feedback($('reset-message'), ''); announce(COPY.resetting);
     $('reset-title').focus();                                              // the focused button is now disabled
@@ -220,7 +222,7 @@ export function initReset() {
       for (const id of ['btn-reset-cancel', 'btn-reset-confirm']) $(id).disabled = false;
       $('reset-body').textContent = COPY.reset2Body;
       $('btn-reset-confirm').focus();
-      if (e?.pending) resetMessage(COPY.resetPending, { mode: 'retry', state: 'warn' });
+      if (e?.pending) resetMessage(COPY.resetPending, { mode: 'close', state: 'warn' });
       else if (e?.code === 'BLOCKED' || e?.name === 'TimeoutError') resetMessage(`${COPY.resetBlocked} ${COPY.resetBlockedBody}`, { mode: 'retry', state: 'warn' });
       else resetMessage(COPY.resetError, { mode: 'reload' });
     }
@@ -232,6 +234,7 @@ export async function openReset({ opener, count, onDone } = {}) {
   let n = count;
   if (n === undefined) { try { n = await dbCall(() => countPalettes(), TIMEOUTS.dbListMs, 'LIST_TIMEOUT'); } catch { n = null; } }
   resetCtx = { count: n, mode: 'confirm', onDone: onDone || resetCtx.onDone };
+  resetStepAnnounce = false;
   setResetStep(1);
   openDialog($('dialog-reset'), { opener, focusTarget: '#btn-reset-export' });
 }

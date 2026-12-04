@@ -558,7 +558,8 @@ function wireEvents() {
   for (const [id, d] of [['stepper-k-minus', -1], ['stepper-k-plus', 1]]) {
     $(id).addEventListener('click', () => {
       const r = store.get().result;
-      if (r?.mode !== 'unsaved' || $(id).getAttribute('aria-disabled') === 'true') return;
+      if (r?.mode !== 'unsaved') return;
+      if ($(id).getAttribute('aria-disabled') === 'true') { announce(d < 0 ? COPY.kMin(LIMITS.kMin) : COPY.kMax(LIMITS.kMax)); return; }
       setResult({ k: clampK(r.k + d) });
     });
   }
