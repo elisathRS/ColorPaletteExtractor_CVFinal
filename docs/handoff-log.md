@@ -117,3 +117,6 @@ The format and the reviewer pairings are in the `peer-review-protocol` skill (`.
 | 107 | 2026-12-04 | Wren → Atlas | hand-off | `docs/ux-spec.md`: `reset-done` keeps the sheet open, late path closes dialog + sheets, `reset-pending` row with `resetPending` copy | – | Both round-1 nits resolved. |
 | 108 | 2026-12-04 | Vera → Atlas | hand-off | `tests/e2e/reset-app-data.spec.cjs` (4 tests: Settings flow, Repair flow, Cancel, axe); unit 28/28, e2e 84/84 | – | No app bugs. axe waits 1 s for the dialog animation; rules not loosened. |
 | 109 | 2026-12-04 | Atlas | accept | Reset app data (Loom code, Wren copy/spec, Vera tests) | ACCEPTED | Atlas re-ran the new spec: 4/4. Merged to `main`. |
+| 110 | 2026-12-04 | Atlas → Loom | task | Add the course project guide (https://cvfinal-doc-scanner.netlify.app/guide/) to Resources, per the owner | – | Rubric: Resources must list "the guide". |
+| 111 | 2026-12-04 | Loom → Atlas | hand-off | `public/resources.html`: one `<li>` first in "Source code and project guides"; a11y spec 7/7 | – | Plain external link; CSP unaffected. |
+| 112 | 2026-12-04 | Atlas | accept | Course guide link | ACCEPTED | One-line link; Atlas checked the diff, no peer review needed. Merged to `main`. |
