@@ -37,3 +37,19 @@ Heap plateau threshold: 32 MiB (one growth step); the test prints before/after `
 | `webcam.spec.cjs` | launch option `--use-fake-device-for-media-stream --use-fake-ui-for-media-stream`, `grantPermissions(['camera'])`; capture, assert tracks stopped (`readyState==='ended'`). Denied case: no permission -> text message, no infinite spinner |
 | `recovery.spec.cjs` | Repair screen: restart engine, export, reset library; engine 404 (route opencv.js to 404) shows error + Retry within timeout |
 | `leak` / budgets via UI | extraction < 1 s at 200 px, `heapBytes` plateau after 50 UI runs |
+
+## Wave 3 status (written by Vera)
+Server: `tests/server.mjs` applies `public/_headers` (real CSP). Config: projects `chromium` and `webcam` (fake device flags); `TEST_PORT` overrides 8090.
+| Spec | What |
+|---|---|
+| `smoke-kmeans` | start screen, known answer k=4 via UI, both sample photos, not-an-image, broken file |
+| `persistence` | save, reload, tile colors + thumbnail, one readwrite tx per save, favorite/rename/delete+Undo |
+| `multitab` | db-outdated + db-version-error, db-blocked (recovers), reset-blocked |
+| `quota` | CDP quota 1 MiB, storage-full copy, recovery |
+| `leak` | 50 UI extractions, Repair "Engine memory" flat, < 1 s per round trip |
+| `main-thread` | no long task > 200 ms for 3 photos incl. 12 MP |
+| `a11y` | axe WCAG 2.2 AA (light/dark: start, result, library, Settings, Repair, empty library, both info pages, error states) + keyboard-only flow |
+| `contrast-glass` | measured contrast of toolbar, toast + Undo, sheet over white/black, light/dark; reducedMotion, forcedColors, contrast:more; F1 expected-fail |
+| `webcam` | capture, tracks stopped, Cancel, denied/none/busy/no-answer, capture label contrast |
+| `states` | extract-timeout (20 s), extract-error, engine 404 + retry, restart engine, export/import |
+Helpers: `e2e/helpers/app.cjs` (UI), `contrast.cjs` (pixel contrast), `engine.cjs`, `storage.cjs`.

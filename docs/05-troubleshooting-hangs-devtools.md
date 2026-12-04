@@ -107,6 +107,64 @@ Give users an in-app escape hatch, so they don't need DevTools:
   by asking the user to close other tabs.
 - **Storage info**: `navigator.storage.estimate()`, `navigator.storage.persisted()`, DB version, opencv version.
 
+## 4. Failures reproduced by the end-to-end suite (wave 3, real Chromium, real CSP)
+
+Every row below is driven by a spec in `tests/e2e/` against `tests/server.mjs` (serves `public/` and applies `public/_headers`). Evidence is what the
+test asserts (UI state attribute, copy, console, IndexedDB), so a regression shows up as a red test.
+
+| Failure | How the test provokes it | What the app does (asserted) | Spec |
+|---|---|---|---|
+| Worker hangs during k-means | Route-intercept `/worker/extract-palette.js` and append `self.extractPalette = () => { while (true) {} }` | After 20 s (`extractMs` at 200 px) `#view-result[data-state=extract-timeout]`, copy "This took too long...", Try again + Settings; client terminates and respawns the worker (measured 19.5 s) | `states.spec.cjs` |
+| Engine throws | Same route, `extractPalette` throws `KMEANS_FAILED` | `data-state=extract-error`, Try again + Choose another photo | `states.spec.cjs` |
+| opencv.js 404 (the "catch-all returns HTML" case) | `context.route('**/opencv.js', 404)` | `#banner-engine[data-state=engine-failed]` within the 30 s limit (fast: `cv-error` arrives at once), no spinner; Try again recovers once the file is back | `states.spec.cjs` |
+| Another tab upgrades the DB (failure #8) | Tab B opens `palette-extractor` at v2 | Tab A closes its connection on `versionchange`: `#banner-db[data-state=db-outdated]`, Save `aria-disabled`, Reload leads to `db-version-error` (v1 app vs v2 DB). No hang | `multitab.spec.cjs` |
+| Upgrade blocked by an old tab | Tab B holds v1 without a `versionchange` handler; tab A's `indexedDB.open` is rewritten to v2 (test only) | `db-blocked` banner, extraction still works, banner clears and Save enables when B closes | `multitab.spec.cjs` |
+| Reset library blocked | Tab B holds a connection, then Repair > Reset > Delete | "Close other tabs of this app, then try again." after 10 s, button becomes Try again, Cancel stays enabled; works after B closes | `multitab.spec.cjs` |
+| Storage full | CDP `Storage.overrideQuotaForOrigin` 1 MiB, fill the origin from a second DB with shrinking chunks until `QuotaExceededError`, then Save | `#save-message` "Storage is full..." with Export and Open library; `#status-urgent` announces it; saving works again after the override is removed | `quota.spec.cjs` |
+| Camera denied / absent / busy / never answered | Stub `getUserMedia` to reject `NotAllowedError` / `NotFoundError` / `NotReadableError` or never settle | `camera-denied` / `camera-none` / `camera-busy` text states; `camera-no-answer` after 15 s; tracks stopped after capture, Cancel and leaving the route | `webcam.spec.cjs` |
+| Heap growth | 50 "Update palette" clicks, read Repair > Technical details "Engine memory" | `heapBytes` stays 134217728 (128 MiB) before and after; about 110 ms per UI round trip | `leak.spec.cjs` |
+
+Lessons from writing these (not app bugs, but they cost time):
+- **`estimate()` ignores the CDP quota override**, but writes obey it. The filler must shrink its chunk size: after a 64 KiB write is refused, a 5 KiB thumbnail transaction can still fit, so a first-refusal-only fill gives a false "save works".
+- **The page CSP blocks `page.addStyleTag`** (`style-src 'self'`). That is the CSP working. Specs that must inject CSS use `bypassCSP: true` (contrast specs only).
+- **Axe samples colors mid-animation.** A sheet that is still fading in reads as 4.2:1 even though the settled value passes. Wait for `document.getAnimations()` to finish before scanning.
+- **Press-Enter-after-Escape races focus return.** `dialog.close` restores focus to the opener asynchronously. Wait for `toBeFocused()` on the opener before moving on, or the next keypress hits the wrong control.
+- **`page.waitForEvent('filechooser')` must be registered before the key press that opens it**, or Playwright may not have interception on and the chooser is never reported (2 of 8 runs).
+- **A fixed port shared by parallel agents** is the most likely cause of the intermittent `page.goto` failure seen in `engine.spec.cjs`. 150 `goto('/samples/README.md')` calls against `http-server` (:8080) and against `tests/server.mjs` (:8090), six in parallel, gave 0 errors; 88 engine/storage tests x4 against :8080 also passed. A second run's `webServer` shutdown, or a manual `http-server` stopped by another agent, makes the next navigation fail with `net::ERR_CONNECTION_REFUSED`. *Unverified* (the original error text was not captured): the mitigation is one port per run (`TEST_PORT=...`) and `reuseExistingServer`. If it recurs, keep the first line of the error: `ERR_CONNECTION_REFUSED` means the server went away, `Download is starting` would mean the markdown blank page was treated as a download.
+- **A 12 MP photo costs the main thread about 130-200 ms in one task** (measured with `long-animation-frame`: a single `Promise.resolve` continuation after decode, i.e. downscale + thumbnail on the main thread). It is under the 200 ms budget serially and over it about 1 run in 8 with four parallel workers (262 ms seen). Photos that are already small (the sample photos, 200 px fixture) are far below it (no task > 50 ms).
+
+## 5. How to recover (user steps, same order as the in-app Repair sheet)
+
+Work down the list and stop when it works. Nothing here needs DevTools until step 7.
+
+1. **Wait a moment.** The first start downloads about 11 MB. After 30 seconds the app says if the color engine did not start.
+2. **Try again.** Use the Try again button, or Repair > Restart engine. Saved palettes are not touched.
+3. **Reload the page.** This always clears a stuck engine (a reload destroys the worker and its Wasm heap). The library stays.
+4. **Close other tabs of this app, then reload.** An old tab can block an update ("Close other tabs of this app to finish updating") or a reset.
+5. **Export your library** (Repair > Export library). The file is `palette-library-YYYY-MM-DD.json`. Preview pictures are not included.
+6. **Reset the library** (Repair > Reset library). This deletes every saved palette in this browser.
+7. **Still stuck, Chrome only:** F12 > Application > Storage > tick IndexedDB > Clear site data. Same effect as step 6, so export first.
+
+| What you see | Do this |
+|---|---|
+| "The color engine didn't start" | Try again; check you are online; reload |
+| "This took too long" | Try again with fewer colors or a smaller photo size (Settings > Photo size) |
+| "This app was updated in another tab. Reload to keep working." | Reload |
+| "A newer version of this app is available. Reload to get it." | Reload (a cached old copy is opening a newer library) |
+| "Storage is full..." | Export, delete old palettes, save again |
+| "Camera access is off..." | Allow the camera in the address bar or site settings, or choose a photo instead |
+
+## 6. Running the suite
+
+```bash
+npm test                              # unit (node --test) + e2e (Playwright, tests/server.mjs on :8090 with public/_headers applied)
+npx playwright test --trace off       # e2e only; two projects: chromium and webcam (fake camera flags)
+TEST_PORT=8081 npx playwright test    # another port, when :8090 is taken
+node tests/server.mjs 8090            # the test server alone (manual checks under the real CSP)
+npx http-server public -p 8080        # manual runs without headers still work
+```
+A failing test: rerun that one spec with `--trace on`, and attach the console log, the DB version (Application > IndexedDB) and the failing assertion.
+
 ## Sources
 
 - Chrome DevTools: *View and change IndexedDB data* (`/docs/devtools/storage/indexeddb`),

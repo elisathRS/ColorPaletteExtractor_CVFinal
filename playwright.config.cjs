@@ -3,7 +3,7 @@
 // Run: npx playwright test --trace off      (the pre-installed Chromium is used; never run `playwright install`)
 const { defineConfig, devices } = require('@playwright/test');
 
-const PORT = 8090; // manual runs: `npx http-server public -p 8080` (no headers) still works
+const PORT = Number(process.env.TEST_PORT || 8090); // 8090 = tests/server.mjs (applies _headers). TEST_PORT=8080 reuses a running `npx http-server public -p 8080` (no headers)
 const ORIGIN = `http://127.0.0.1:${PORT}`;
 
 module.exports = defineConfig({

@@ -6,6 +6,7 @@
   "description": "Dev-only tooling (tests, static server). The deployed site is public/ with no build step.",
   "scripts": {
     "serve": "http-server public -p 8080 -c-1",
+    "serve:test": "node tests/server.mjs 8090",
     "test": "npm run test:unit && npm run test:e2e",
     "test:unit": "node --test \"tests/unit/*.test.mjs\"",
     "test:e2e": "playwright test --trace off"
