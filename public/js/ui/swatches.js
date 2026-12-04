@@ -19,6 +19,7 @@ export function renderStrip(colors, { large = false, cls = '' } = {}) {
 /** handlers: { onCopyHex(color, i, li), onCopyRgb(color, i) }. Re-renders the whole list. */
 export function renderPalette(list, colors, handlers) {
   clear(list);
+  list.setAttribute('role', 'list');
   list.setAttribute('aria-label', COPY.paletteLabel(colors.length));
   colors.forEach((c, i) => {
     const hex = c.hex || formatHex(c.rgb);
@@ -30,9 +31,9 @@ export function renderPalette(list, colors, handlers) {
     const meta = el('div', { class: 'swatch__meta' },
       el('span', { class: 'swatch__rgb', text: formatRgb(c.rgb) }),
       el('span', { class: 'swatch__share' }, el('span', { text: formatShare(c.share) })),
-      el('span', { class: 'swatch__bar', 'aria-hidden': 'true' }),
-      el('button', { class: 'btn btn--plain btn--sm', type: 'button', 'aria-label': `Copy RGB for color ${i + 1}`, text: 'Copy RGB', onclick: () => handlers.onCopyRgb(c, i) }));
-    li.append(chip, meta);
+      el('span', { class: 'swatch__bar', 'aria-hidden': 'true' }));
+    const copyRgb = el('button', { class: 'btn btn--plain btn--sm swatch__copy-rgb', type: 'button', 'aria-label': `Copy RGB for color ${i + 1}`, text: 'Copy RGB', onclick: () => handlers.onCopyRgb(c, i) });
+    li.append(chip, meta, copyRgb);
     list.append(li);
   });
 }

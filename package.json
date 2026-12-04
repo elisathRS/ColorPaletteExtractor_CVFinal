@@ -2,7 +2,6 @@
   "name": "color-palette-extractor",
   "version": "1.0.0",
   "private": true,
-  "type": "module",
   "description": "Dev-only tooling (tests, static server). The deployed site is public/ with no build step.",
   "scripts": {
     "serve": "http-server public -p 8080 -c-1",

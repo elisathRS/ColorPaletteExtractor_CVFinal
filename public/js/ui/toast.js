@@ -3,6 +3,12 @@ import { $, el, clear } from './dom.js';
 
 let current = null;
 
+const canPopover = (r) => !!r && typeof r.showPopover === 'function' && r.hasAttribute('popover');
+function popoverShow(region) { if (canPopover(region)) { try { if (region.matches(':popover-open')) region.hidePopover(); region.showPopover(); } catch { /* fixed fallback */ } } }
+function popoverHide(region) { if (canPopover(region)) { try { region.hidePopover(); } catch { /* already hidden */ } } }
+/** Re-enter the top layer after a modal dialog opened (top-layer order is by insertion). */
+export function raiseToast() { if (current) popoverShow($('toast-region')); }
+
 /**
  * @param {{text:string, ms:number, error?:boolean, body?:string, action?:{label:string, id?:string, onClick:()=>void}, onClose?:(reason:string)=>void}} o
  * The timer pauses while the toast has hover or focus (WCAG 2.2.1).
@@ -18,7 +24,7 @@ export function showToast({ text, ms, error = false, body, action, onClose }) {
       onclick: () => { closeToast('action'); action.onClick(); } });
     toast.append(btn);
   }
-  clear(region); region.append(toast);
+  clear(region); region.append(toast); popoverShow(region);
 
   let remaining = ms, started = Date.now(), timer = 0, paused = false;
   const start = () => { started = Date.now(); clearTimeout(timer); timer = setTimeout(() => closeToast('timeout'), remaining); };
@@ -34,7 +40,7 @@ export function showToast({ text, ms, error = false, body, action, onClose }) {
 export function closeToast(reason = 'closed') {
   if (!current) return;
   const { toast, timer, onClose } = current;
-  current = null; timer(); toast.remove();
+  current = null; timer(); toast.remove(); popoverHide($('toast-region'));
   if (onClose) { try { onClose(reason); } catch (e) { console.error(e); } }
 }
 

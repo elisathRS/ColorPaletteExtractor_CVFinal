@@ -1,3 +1,4 @@
+import { raiseToast } from './toast.js';
 // <dialog> helpers: showModal (page behind is inert, Esc closes), manual Tab trap as a fallback, focus restored on close.
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
 
@@ -32,6 +33,7 @@ export function openDialog(dlg, { opener = document.activeElement, focusTarget }
   if (!dlg.open) {
     if (opener && opener !== document.body) openers.set(dlg, opener);
     dlg.showModal();
+    raiseToast();
   }
   const t = typeof focusTarget === 'string' ? dlg.querySelector(focusTarget) : focusTarget;
   (t || focusables(dlg)[0])?.focus();

@@ -22,8 +22,8 @@
   <a class="btn btn--secondary page__back" href="/">Back to the app</a>
   <h1>How it works</h1>
   <p class="page__lede">This app finds the main colors in a photo. Here is what happens, in plain words.</p>
-  <nav aria-label="On this page">
-    <ol>
+  <nav class="page__toc" aria-label="On this page">
+    <ol role="list">
       <li><a href="#what">What this app does</a></li>
       <li><a href="#privacy">Your photos never leave your device</a></li>
       <li><a href="#kmeans">How colors are found (k-means)</a></li>
@@ -47,7 +47,7 @@
   <p>Imagine sorting every pixel into piles of similar color, then picking one color to stand for each pile. K-means is the method that does that sorting. You choose how many piles you want (the “number of colors”). Results can differ a little each run because the first guess is random. “Accuracy” makes the app try several times and keep the best result. The photo is shrunk first (200 pixels on the long side by default) so it is fast.</p>
 
   <h2 id="lab">Why “Natural” color matching (Lab)</h2>
-  <p>Plain RGB distance does not match how we see color. Lab is a color space where distance is closer to what people see, so palettes look more natural. “Simple” matching uses RGB and is a little faster.</p>
+  <p>Plain RGB distance does not match how people see color. Lab is a color space where distance is closer to what people see, so palettes look more natural. “Simple” matching uses RGB and is a little faster.</p>
 
   <h2 id="opencv">OpenCV.js and WebAssembly</h2>
   <p>OpenCV is a well-known computer vision library. OpenCV.js 4.13.0 is that library compiled to WebAssembly, a compact program format that browsers run at near-native speed. That is how a web page can do this work without a server. The first start downloads about 11 MB. After that, the browser keeps it.</p>

@@ -33,10 +33,10 @@ function tile({ palette: p, thumbUrl }, h) {
   const n = p.colors.length, name = p.name, date = formatDate(p.createdAt);
   const thumb = thumbUrl
     ? el('img', { class: 'library-tile__thumb', alt: '', src: thumbUrl, loading: 'lazy' })
-    : el('div', { class: 'library-tile__thumb' });
+    : el('div', { class: 'library-tile__thumb--empty', 'aria-hidden': 'true' });
   const fav = el('button', { type: 'button', class: 'btn btn--icon btn--plain library-tile__fav', 'data-act': 'fav', 'aria-pressed': String(p.favorite === 1),
     'aria-label': `Favorite “${name}”`, onclick: () => h.fav(p.id) }, icon('heart'));
-  const ren = el('button', { type: 'button', class: 'btn btn--icon btn--plain', 'data-act': 'rename', 'aria-label': `Rename “${name}”`, onclick: () => h.rename(p.id) }, icon('pencil'));
+  const ren = el('button', { type: 'button', class: 'btn btn--icon btn--plain library-tile__rename', 'data-act': 'rename', 'aria-label': `Rename “${name}”`, onclick: () => h.rename(p.id) }, icon('pencil'));
   const del = el('button', { type: 'button', class: 'btn btn--icon btn--destructive library-tile__delete', 'data-act': 'delete', 'aria-label': `Delete “${name}”`, onclick: () => h.del(p.id) }, icon('trash'));
   return el('li', { class: 'library-tile', 'data-id': p.id },
     el('button', { type: 'button', class: 'library-tile__open', 'data-act': 'open', 'aria-label': `${name}, ${n} color${n === 1 ? '' : 's'}, saved ${date}`, onclick: () => h.open(p.id) }, thumb),
