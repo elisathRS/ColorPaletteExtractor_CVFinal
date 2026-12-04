@@ -9,3 +9,14 @@ The format and the reviewer pairings are in the `peer-review-protocol` skill (`.
 | # | Date | From → To | Type | Deliverable | Result | Notes |
 |---|---|---|---|---|---|---|
 | 1 | 2026-12-04 | – | decision | Team process | – | Log started. Peer review before acceptance adopted (`peer-review-protocol` skill). |
+| 2 | 2026-12-04 | User → Atlas | decision | Build request | – | Build the app and make it deploy-ready. Atlas runs in the main session and launches every expert as its own agent. |
+| 3 | 2026-12-04 | Atlas | decision | Plan | – | Wave 1 in parallel (interfaces already frozen: protocol 00 §5, schema 03 §2, token names S15): Wren ∥ Sable ∥ Alex ∥ Iris ∥ Forge ∥ Ledger ∥ Harbor ∥ Vera (test infra). Wave 2: peer reviews ∥ Loom (needs Wren, Sable, Alex, Forge, Ledger). Wave 3: Vera full suite ∥ reviews of Loom. Wave 4: fixes, README, merge to `main`. |
+| 4 | 2026-12-04 | Atlas | decision | Worker-internal contract (Iris ∥ Forge) | – | `self.extractPalette(rgba, width, height, params, onStage) → {colors, compactness, sampled}`, throws `Error` with `.code` ∈ BAD_INPUT/KMEANS_FAILED/OOM. `self.lab8ToRgb(L,a,b)`, `self.rgbToHex(rgb)`. importScripts order: opencv.js, worker/protocol.js, worker/color-convert.js, worker/extract-palette.js. Not a wire change. |
+| 5 | 2026-12-04 | Atlas → Wren | task | UX spec `docs/ux-spec.md` | – | Flows, state inventory with copy, Repair screen, a11y, How it works / Resources pages. |
+| 6 | 2026-12-04 | Atlas → Sable | task | `public/css/app.css` + `docs/ui-spec.md` | – | S15 token names, Liquid Glass on chrome only, class-name contract for Loom. |
+| 7 | 2026-12-04 | Atlas → Alex | task | `public/js/color/format.js`, fixtures, `docs/color-rules.md` | – | Default k, HEX/RGB format, label contrast, four-colors fixture with known answers. |
+| 8 | 2026-12-04 | Atlas → Iris | task | `public/worker/extract-palette.js`, `public/worker/color-convert.js` | – | Pipeline per 00 §4.2 and the contract in row 4. |
+| 9 | 2026-12-04 | Atlas → Forge | task | `public/cv.worker.js`, `public/js/compute/{cv-client,protocol}.js`, `public/worker/protocol.js` | – | Protocol 00 §5, timeouts 00 §5.5, watchdog and respawn. |
+| 10 | 2026-12-04 | Atlas → Ledger | task | `public/js/storage/*` | – | Schema 03 §2, one tx per save, blocked/versionchange, quota, export/import. |
+| 11 | 2026-12-04 | Atlas → Harbor | task | `public/vendor/opencv-4.13.0/opencv.js`, `netlify.toml`, `public/_headers` | – | From the verified example 01-headers-file-checked. |
+| 12 | 2026-12-04 | Atlas → Vera | task | Test infra: `package.json`, `playwright.config.cjs`, `public/samples/*`, protocol-parity and unit tests | – | E2E app tests follow in wave 3 once Loom has assembled the app. |
