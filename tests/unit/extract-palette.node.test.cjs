@@ -175,7 +175,7 @@ function run() {
       check(ok && worstErr <= 4 && worstSum < 1e-9,
         `[${colorSpace}] 2 flat colors, k=6, 10 runs: same-HEX centers merged -> exactly 2 colors, shares 0.5/0.5 sum to 1 (max len ${worstLen}, worst ${worstErr})`);
     }
-    // Near-duplicates with different HEX are NOT merged: 4 colors 1 apart in R, k=4 in rgb -> 4 distinct HEX.
+    // Near-duplicates with different HEX are NOT merged: 4 colors 2 apart in R, k=4 in rgb -> 4 distinct HEX.
     {
       const near = bands(80, 20, [0, 1, 2, 3].map((d) => ({ rgb: [100 + d * 2, 120, 140], frac: 0.25 })));
       const r = extractPalette(near, 80, 20, { k: 4, colorSpace: 'rgb' });

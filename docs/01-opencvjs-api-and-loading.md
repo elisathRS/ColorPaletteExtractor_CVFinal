@@ -306,14 +306,14 @@ extractPalette(rgba: Uint8ClampedArray, width, height, { k=6, colorSpace='lab', 
 
 | Step | What the code does | Why |
 |---|---|---|
-| Validate | Integer `width`/`height` > 0, `rgba.length === w*h*4`, byte-sized view (an `ArrayBuffer` is also accepted). `k`, `attempts`, `alphaThreshold` must be finite numbers if given, and are rounded then clamped to 2–12 / 1–5 / 0–255. `colorSpace` ∈ `lab`, `rgb`. Otherwise `BAD_INPUT`. | 00 §5.3 error codes, §7 clamps |
+| Validate | Integer `width`/`height` > 0, `width*height ≤ 4096*4096` (checked **before any Mat allocation**; a 4096² RGBA Mat is already 64 MB of the 128 MB initial heap), `rgba.length === w*h*4`, byte-sized view (an `ArrayBuffer` is also accepted). `k`, `attempts`, `alphaThreshold` must be finite numbers if given, and are rounded then clamped to 2–12 / 1–5 / 0–255. `colorSpace` ∈ `lab`, `rgb`. Otherwise `BAD_INPUT`. | 00 §5.3 error codes, §7 clamps |
 | Load | `cv.matFromImageData({ data, width, height })`. It only reads those three fields, so no `ImageData` is needed. | RGBA, never `imread` |
-| Guard | If the long side is > 400: `cv.resize(..., INTER_AREA)` to a 400 px long side. | 05-resizing |
+| Guard | If the long side is > 400: `cv.resize(..., INTER_AREA)` to a 400 px long side. This is a safety net only: the main thread already downscales on a canvas (`js/image/prepare.js`, default `maxSide` 200), so this resize rarely runs. See the alpha-edge note below. | 05-resizing |
 | Alpha | Builds a JS mask of the pixels with alpha ≥ `alphaThreshold`. If none are left, `BAD_INPUT`. | color-science skill |
 | Color space | `COLOR_RGBA2RGB`. For `lab`: `convertTo(CV_32FC3, 1/255)` → `COLOR_RGB2Lab` gives **float** Lab (L 0..100, a/b ≈ ±127). | see below |
 | Samples | `new cv.Mat(n, 3, CV_32F)` + `data32F.set(...)` (packed in JS when some pixels were dropped). | no `Mat.reshape` |
 | k-means | `kEff = min(k, n)`. `cv.kmeans(samples, kEff, labels, TermCriteria(EPS+MAX_ITER = 3, 20, 1.0), attempts, KMEANS_PP_CENTERS, centers)`. | 06-kmeans |
-| Read out | `labels.data32S.slice()` and `Array.from(centers.data32F)` right after kmeans. Empty clusters are dropped. Lab centers → `lab8ToRgb(L*255/100, a+128, b+128)`. RGB centers are rounded and clamped. | stale views |
+| Read out | `labels.data32S.slice()` and `Array.from(centers.data32F)` right after kmeans. Empty clusters are dropped. Lab centers → `lab8ToRgb(L*255/100, a+128, b+128)`. RGB centers are rounded and clamped. Centers whose **HEX is identical after rounding** are merged (shares summed), then sorted by share desc, ties by hex. | stale views; Alex/Atlas decision |
 | Cleanup | Every Mat is tracked and deleted in `finally`. Each `delete` is in its own try, so a failing delete never hides the original error. | wasm-memory skill |
 
 **Why float Lab, not 8-bit Lab, for clustering.** 8-bit Lab stores `L*255/100` but `a+128`, `b+128`. Euclidean distance in
@@ -321,8 +321,16 @@ extractPalette(rgba: Uint8ClampedArray, width, height, { k=6, colorSpace='lab', 
 RGB→Lab→RGB round trip is off by up to **6** per channel on saturated colors (measured with the test below). Float Lab is true CIE Lab,
 so compactness is in ΔE76² units, the same metric as the color-science near-duplicate rule. `lab8ToRgb` keeps the contract's 8-bit-scaled
 signature but converts through `CV_32FC3` → `COLOR_Lab2RGB`. On integer input it matches OpenCV's 8U `Lab2RGB` within ±1, and fractional input is not rounded twice.
+Both of its Mats are allocated inside `try` and deleted null-guarded in `finally`, so a throw on the second allocation can't leak the first.
 
-**Verified by running (Node 22, official 4.13.0 build, `tests/unit/extract-palette.node.test.cjs`, 42 checks):**
+**INTER_AREA on straight RGBA darkens alpha edges.** `cv.resize` averages R, G, B and A independently. `ImageData` is straight
+(non-premultiplied) alpha, and transparent pixels usually carry RGB = 0. A boundary pixel that averages an opaque color with a
+transparent black neighbor gets a darker RGB, and if its averaged alpha is still ≥ `alphaThreshold` it is clustered with that dark tint.
+*Inferred from the INTER_AREA definition, not measured on a fixture.* Impact is small because only the 1-px ring at alpha edges is affected,
+and the worker resize rarely runs: the main thread downscales on a canvas first, and canvas `drawImage` filters in premultiplied space,
+so it does not darken. To verify: resize a half-transparent fixture in the worker vs on a canvas and compare the edge pixels.
+
+**Verified by running (Node 22, official 4.13.0 build, `tests/unit/extract-palette.node.test.cjs`, 47 checks):**
 - OpenCV C++ exceptions arrive as a **number** (a pointer). `cv.exceptionFromPtr(n).msg` gives `"OpenCV(4.13.0) …: error: (-15:Bad number of channels) …"`.
   These are mapped to `KMEANS_FAILED`. `WebAssembly.RuntimeError` and messages matching `Cannot enlarge memory|Aborted(|bad_alloc|Insufficient memory`
   are mapped to `OOM` (the worker must be respawned).
@@ -332,13 +340,16 @@ signature but converts through `CV_32FC3` → `COLOR_Lab2RGB`. On integer input 
 - Each `mat.data32F` access returns a new view (`m.data32F !== m.data32F`). Views are read after the last allocation and before the next one.
 - Known answer: 4 flat blocks, k=4 → exact colors (error 0) and shares 0.250 in both `lab` and `rgb`. A 40/30/20/10 split comes back in that order.
   An 800×600 input is downscaled to 400×300 (`sampled = 120000`).
+- Input cap: 4097×4096 and 16,777,217×1 → `BAD_INPUT` ("image too large") with **zero** `matFromImageData` calls (spy). 4096×4096 passes the cap.
 - Leak test: 50 runs on 400×300, alternating lab/rgb, plus failure paths. `HEAPU8.length` stays at 134,217,728. A probe `Mat` allocated before and
   after the runs lands at the **same address**. One leaked 200×150 Mat moves that address, so this check catches leaks far smaller than a heap growth step.
 - Timing (Node, this container, varies run to run): 200×150, lab, k=6, attempts=3, median **22–37 ms**. 400×300, median **96–158 ms**. Browser numbers are Vera's to measure.
 
-**Known behavior (not merged by design):** when an image has fewer distinct colors than `k`, k-means++ can return identical centers that
-each hold part of the pixels. The verified case is 2 colors with k=6, which gives 6 swatches with only 2 distinct HEX values. The color-science rule says to show
-a hint rather than merge silently. That decision belongs to Alex (color quality).
+**Same-HEX merge (decided by Atlas on Alex's review, 2026-12-04).** When an image has fewer distinct colors than `k`, k-means++ returns
+several centers for one flat color. Before the merge, 2 flat colors with k=6 gave up to 6 swatches with only 2 distinct HEX values (verified:
+the new test fails on the old code). Now centers whose rounded HEX is identical are one swatch: 2 colors, k=6 → exactly 2 colors, shares 0.5/0.5,
+in 10/10 runs for both `lab` and `rgb`. **Near-duplicates with different HEX are not merged** (4 colors 2 apart in R, k=4 → 4 HEX): the
+color-science rule (ΔE76 < 3 → show a "try fewer colors" hint) still applies to them. So `colors.length` can be < `k`.
 
 Run: `OPENCV_JS=/path/to/opencv.js node tests/unit/extract-palette.node.test.cjs` (prints `SKIP` and exits 0 if `OPENCV_JS` is unset).
 
