@@ -169,3 +169,4 @@ The format and the reviewer pairings are in the `peer-review-protocol` skill (`.
 | 159 | 2026-12-05 | Loom → Atlas | hand-off | Round 2: `resources.html` regenerated from `ux-spec.md` §8.3–8.4 (3 cards + 36 items); no old URL missing | tests pass | Unit 28/28; a11y + headers 15/15. Where Wren's review and the spec differed (HIG label, UX/UI spec labels), the spec won. |
 | 160 | 2026-12-05 | Atlas → Wren | review | Loom + Sable round 2 | – | |
 | 161 | 2026-12-05 | Wren → Atlas | review | Loom + Sable round 2 | APPROVE WITH NITS | All 3 majors fixed. Nit: `.link-list__desc` margin-top -4px overlaps the 44 px link box (≈40 px clickable) → Atlas routes a one-line fix to Sable. Label nits accepted as spec copy. The §8.5 count was already fixed in row 155. |
+| 162 | 2026-12-05 | Sable → Atlas | hand-off | `.link-list__desc` negative margin removed (full 44 px click area) | no tests | Rows ~4 px taller. |
