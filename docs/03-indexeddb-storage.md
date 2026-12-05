@@ -256,13 +256,13 @@ tests that simulate the failure**, not verified in Safari. Bug report: banner "T
 - **Every `StorageError` has `.cause` with `.name` and `.message`** (the raw DOMException/Error). When the platform gives no error object
   (`req.error === null`, `tx.error === null`, timeouts, `indexedDB` undefined) the cause is a synthetic `Error` (`name` = `TimeoutError`, `NotSupportedError`,
   `UnknownError`, ... or the code; `cause.synthetic === true` for the fallback). Transaction failures also carry `err.op` (e.g. `settings:readonly`).
-- **Hung first open:** `getDB()` abandons a silent `indexedDB.open` after 4 s (only if not `blocked`) and opens once more with the rest of the 10 s budget.
+- **Hung first open:** the total open budget is 10 s (`OPEN_TIMEOUT_MS`). `getDB()` abandons a first `indexedDB.open` that is silent for 4 s (only if not `blocked`) and opens once more with the remaining ~6 s. A slow (>4 s) first open or upgrade is therefore abandoned and retried harmlessly: the abandoned request closes its own connection if it succeeds later, and an upgrade it started is simply finished. The final timeout cause reads "no event after the first attempt either (total N ms)".
   WebKit's "connection to the IDB server lost" (`UnknownError`) is retried the same way. A late success of the abandoned request closes its own connection.
   A request that stays queued in the browser also blocks the retry (the page then needs a reload); that case ends as `OPEN_TIMEOUT`.
 - **Storage disabled** (`SecurityError`, `NotAllowedError`, `NotSupportedError`, `InvalidStateError` / `UnknownError` while opening) maps to `UNAVAILABLE`.
   Touching `indexedDB` is wrapped in `try`, so a throwing getter cannot escape as an uncaught error.
 - **Incomplete v1 file:** if the open succeeds but a required store is missing, the open rejects (`UNKNOWN`, cause `NotFoundError`, "missing: ...") instead of failing later on every read. Fix: Repair -> Reset library.
-- `getSettings()` returns the defaults if the settings read fails or takes longer than 6 s; only `VERSION` still rejects.
+- `getSettings()` returns the defaults if the settings read fails or takes longer than 6 s; only `VERSION` still rejects. `getLastSettingsError()` returns `{name,message}` of the swallowed failure (or `null`) for Repair.
 - `db.transaction(..., {durability:'strict'})` falls back to the two-argument form if an engine throws `TypeError` on the options bag.
 - `palettes-repo.js` no longer needs `crypto.randomUUID()` (Safari 15.4+): it falls back to `getRandomValues`.
 - `probeStorage()` (`quota.js`) writes and reads a Blob in a throwaway database and reports each step (`indexedDB`, `open`, `write`, `blobRead`, `estimate`, `persist`) for the Repair details.

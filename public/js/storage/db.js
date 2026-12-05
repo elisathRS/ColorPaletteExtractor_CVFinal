@@ -83,7 +83,7 @@ let stale = false;      // closed because another tab upgraded/deleted: page mus
  * Rejects: UNAVAILABLE, VERSION, BLOCKED / OPEN_TIMEOUT (after timeoutMs), UNKNOWN. Emits 'blocked' immediately.
  * `version` / `name` overrides exist for tests only.
  */
-export function openDB({ name = DB_NAME, version = DB_VERSION, timeoutMs = OPEN_TIMEOUT_MS, softMs = 0, quiet = false } = {}) {
+export function openDB({ name = DB_NAME, version = DB_VERSION, timeoutMs = OPEN_TIMEOUT_MS, softMs = 0, quiet = false, attempt = 1, totalMs = 0 } = {}) {
   return new Promise((resolve, reject) => {
     let idb;
     try { idb = typeof indexedDB === 'undefined' ? null : indexedDB; } catch (e) { idb = null; }   // touching `indexedDB` can itself throw SecurityError
@@ -93,7 +93,7 @@ export function openDB({ name = DB_NAME, version = DB_VERSION, timeoutMs = OPEN_
     timer = setTimeout(() => {
       fail(blocked
         ? new StorageError('BLOCKED', 'Close other tabs of this app to finish updating.', rawCause('BlockedError', 'indexedDB.open was blocked by another connection'))
-        : new StorageError('OPEN_TIMEOUT', 'The library did not open in time.', rawCause('TimeoutError', `indexedDB.open fired no event in ${timeoutMs} ms`)));
+        : new StorageError('OPEN_TIMEOUT', 'The library did not open in time.', rawCause('TimeoutError', attempt > 1 ? `indexedDB.open fired no event after the first attempt either (total ${totalMs || timeoutMs} ms)` : `indexedDB.open fired no event in ${timeoutMs} ms`)));
     }, timeoutMs);
     // Soft timeout: a first open that never answers (seen in WebKit) is abandoned early so getDB() can try once more.
     soft = softMs > 0 ? setTimeout(() => {
@@ -146,7 +146,8 @@ async function openWithRetry() {
     if (!retry) { emit('error', { error: err }); throw err; }
   }
   await new Promise((r) => setTimeout(r, RETRY_DELAY_MS));
-  return openDB({ timeoutMs: Math.max(1500, OPEN_TIMEOUT_MS - (Date.now() - t0)) });
+  const left = Math.max(1500, OPEN_TIMEOUT_MS - (Date.now() - t0));
+  return openDB({ timeoutMs: left, attempt: 2, totalMs: (Date.now() - t0) + left });
 }
 
 /** The one shared connection. Rejects with code VERSION if this tab was closed by another tab's upgrade. */

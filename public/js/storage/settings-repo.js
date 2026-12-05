@@ -8,22 +8,28 @@ export const SETTINGS_DEFAULTS = Object.freeze({
 /** All settings merged over the defaults (plain object). */
 export async function getSettings() {
   try {
-    return await withSoftTimeout(runTx(['settings'], 'readonly', (tx, out) => {
+    const v = await withSoftTimeout(runTx(['settings'], 'readonly', (tx, out) => {
       const req = tx.objectStore('settings').getAll();
       req.onsuccess = () => {
         out.value = { ...SETTINGS_DEFAULTS };
         for (const row of req.result || []) out.value[row.key] = row.value;
       };
     }), SETTINGS_READ_MS);
+    lastSettingsError = null;
+    return v;
   } catch (e) {
     // A failed settings read must not take the whole library down (Safari). VERSION still propagates: the page must reload.
     if (e?.code === 'VERSION') throw e;
+    lastSettingsError = { name: e?.cause?.name || e?.name || 'Error', message: e?.cause?.message || e?.message || String(e) };
     console.warn('settings unreadable, using defaults', e);
     return { ...SETTINGS_DEFAULTS };
   }
 }
 
 const SETTINGS_READ_MS = 6000;
+let lastSettingsError = null;
+/** {name, message} of the last swallowed getSettings() failure (defaults were used), or null. For Repair details. */
+export const getLastSettingsError = () => lastSettingsError;
 function withSoftTimeout(p, ms) {
   let t;
   return Promise.race([p, new Promise((_, rej) => { t = setTimeout(() => rej(new Error('settings read timed out')), ms); })]).finally(() => clearTimeout(t));
