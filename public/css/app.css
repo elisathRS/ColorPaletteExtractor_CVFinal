@@ -520,8 +520,8 @@ img, video, canvas { max-width: 100%; display: block; }
   border-radius: var(--radius-md); background: var(--surface-solid); box-shadow: 0 0 0 1px var(--hairline);
   text-decoration: none; transition: box-shadow var(--dur-fast) var(--ease-standard), background-color var(--dur-fast) var(--ease-standard);
 }
-.link-card__title { font-size: var(--text-lg); font-weight: var(--weight-semibold); color: var(--accent); }
-.link-card__desc { font-size: var(--text-md); line-height: 1.4; color: var(--text-secondary); }
+.link-card__title { font-size: var(--text-lg); font-weight: var(--weight-semibold); color: var(--accent); min-width: 0; overflow-wrap: anywhere; }
+.link-card__desc { font-size: var(--text-md); line-height: 1.4; color: var(--text-secondary); min-width: 0; overflow-wrap: anywhere; }
 .link-card:hover { box-shadow: 0 0 0 2px var(--accent); }
 .link-card:hover .link-card__title { text-decoration: underline; text-underline-offset: 2px; }
 .link-card:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
