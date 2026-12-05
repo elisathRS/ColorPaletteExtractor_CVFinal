@@ -233,9 +233,8 @@ let resetCtx = { count: 0, mode: 'confirm', onDone: null };
 
 let resetStepAnnounce = false;
 function setResetStep(step) {
-  const dlg = $('dialog-reset'), n = resetCtx.count;
+  const dlg = $('dialog-reset');
   dlg.dataset.step = String(step);
-  const known = n != null;
   $('reset-title').textContent = step === 1 ? COPY.reset1Title : COPY.reset2Title();
   $('reset-body').textContent = step === 1 ? COPY.reset1Body() : COPY.reset2Body;
   $('reset-message').hidden = true;
@@ -258,11 +257,22 @@ export function initReset() {
     // Check one frame later: at 'close' time focus can still point at a button inside the now-closed dialog or sheet.
     requestAnimationFrame(() => {
       const a = document.activeElement;
-      const stranded = !a || a === document.body || !!a.closest('dialog:not([open])') || (a.checkVisibility ? !a.checkVisibility() : false);
+      const visible = (el) => el.checkVisibility
+        ? el.checkVisibility({ checkVisibilityCSS: true, visibilityProperty: true })
+        : !!(el.offsetParent || el.getClientRects().length);
+      const stranded = !a || a === document.body || !!a.closest('dialog:not([open])') || !visible(a);
       if (!stranded) return;
       const footerBtn = document.getElementById('btn-footer-reset');
-      const target = resetCtx.opener === footerBtn && footerBtn?.isConnected ? footerBtn : document.querySelector('.view:not([hidden]) h1');
-      target?.focus();
+      const candidates = [
+        resetCtx.opener === footerBtn && footerBtn?.isConnected && visible(footerBtn) ? footerBtn : null,
+        document.querySelector('.view:not([hidden]) h1'),
+        document.getElementById('main'),   // last resort when no view is visible (tabindex="-1" in index.html); otherwise focus stays where it is
+      ];
+      for (const el of candidates) {
+        if (!el) continue;
+        el.focus();
+        if (document.activeElement === el) break;   // focus() silently does nothing on hidden elements: try the next one
+      }
     });
   });
   $('btn-reset-cancel').addEventListener('click', () => closeDialog(dlg));
