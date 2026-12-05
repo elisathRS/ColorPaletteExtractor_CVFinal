@@ -6,7 +6,7 @@ import { go, registerRoute, currentHash } from './nav.js';
 import { client, restartEngine } from './engine.js';
 import { TIMEOUTS, LIMITS, DEFAULT_SETTINGS, OPENCV_VERSION, extractTimeoutFor, clampK } from './config.js';
 import { withTimeout } from './async.js';
-import { dbCall, dbStatusFor, flags } from './db-guard.js';
+import { dbCall, dbErrorState, flags } from './db-guard.js';
 import * as library from './library.js';
 import * as panels from './panels.js';
 import { copyText } from './clipboard.js';

@@ -5,7 +5,7 @@ import {
 } from '../storage/index.js';
 import { store } from './state.js';
 import { TIMEOUTS, LIMITS } from './config.js';
-import { dbCall } from './db-guard.js';
+import { dbCall, dbErrorState } from './db-guard.js';
 import { withTimeout } from './async.js';
 import { announce } from '../ui/announce.js';
 import { showToast, toastActionButton, closeToast } from '../ui/toast.js';

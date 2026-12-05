@@ -100,6 +100,12 @@ function buildHelp() {
     el('p', { text: RECOVER_OUTRO }));
 }
 
+function libraryError(db) {
+  if (!db.code && !db.causeName && !db.causeMessage && !db.message) return 'None';
+  const cause = db.causeName || db.causeMessage ? `${db.causeName || 'Error'}: ${db.causeMessage || ''}`.trim() : (db.message || '');
+  return [db.code, cause].filter(Boolean).join(' · ');
+}
+
 async function refreshRepair() {
   const s = store.get();
   $('repair-intro').textContent = s.db.status === 'repair' ? COPY.repairIntroRepair : COPY.repairIntro;
@@ -126,6 +132,10 @@ async function refreshRepair() {
     ['Engine memory', heap ? `${heap} bytes` : COPY.notAvailable],
     ['Engine restarts', String(client.restarts)],
     ['Database', `${DB_NAME}, version ${DB_VERSION}`],
+    ['Library status', s.db.status || 'None'],
+    ['Library error', libraryError(s.db)],
+    ['Browser', navigator.userAgent],
+    ['IndexedDB available', typeof indexedDB !== 'undefined' ? 'Yes' : 'No'],
     ['Site address', location.origin],
     ['Secure page', window.isSecureContext ? 'Yes' : 'No'],
   ];
@@ -163,6 +173,7 @@ export function initRepair() {
     if (ok) feedback($('repair-details-message'), COPY.copiedDetails); else feedback($('repair-details-message'), COPY.copyError, 'error');
   });
   store.watch((s) => s.engine, () => { if (repairOpen) refreshRepair(); });
+  store.watch((s) => s.db, () => { if (repairOpen) refreshRepair(); });
 }
 
 export function openRepair({ opener } = {}) {
