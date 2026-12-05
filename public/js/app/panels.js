@@ -1,6 +1,5 @@
 // Settings sheet, Repair sheet, Rename dialog and Reset dialog (all native <dialog>, see ui/sheets.js).
-import { DB_NAME, DB_VERSION, getDB, setSettings, countPalettes, estimate, persisted, resetLibrary } from '../storage/index.js';
-import * as storage from '../storage/index.js';
+import { DB_NAME, DB_VERSION, getDB, setSettings, countPalettes, estimate, persisted, resetLibrary, getLastSettingsError } from '../storage/index.js';
 import { store } from './state.js';
 import { client, restartEngine } from './engine.js';
 import { TIMEOUTS, LIMITS, DEFAULT_SETTINGS, OPENCV_VERSION, clampK } from './config.js';
@@ -111,12 +110,10 @@ function idbAvailable() {
   try { return typeof indexedDB !== 'undefined' && indexedDB ? 'Yes' : 'No'; } catch (e) { return `No (${e?.name || 'Error'})`; }
 }
 
-function settingsReadStatus() {   // additive field from the storage layer, if it exposes one
+function settingsReadStatus() {
   try {
-    let v = storage.lastSettingsError;
-    if (typeof v === 'function') v = v();
-    if (!v) return 'OK';
-    return typeof v === 'string' ? v : [v.code, [v.name, v.message].filter(Boolean).join(': ')].filter(Boolean).join(' · ') || 'OK';
+    const e = getLastSettingsError();
+    return e ? [e.name, e.message].filter(Boolean).join(': ') || 'Error' : 'OK';
   } catch { return 'OK'; }
 }
 
