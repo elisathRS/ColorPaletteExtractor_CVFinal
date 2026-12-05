@@ -209,4 +209,68 @@ test.describe('storage: Safari fallbacks', () => {
     });
     expect(r).toEqual({ fallbackK: 6, savedK: 9 });
   });
+
+  // ---- ITP hypotheses: each optional API is stubbed to hang or reject; none may block or fail the open ----
+  test('(h1) navigator.storage.persist/persisted/estimate that never answer do not delay or fail the open', async ({ context }) => {
+    const { page } = await openStoragePage(context);
+    const r = await page.evaluate(async () => {
+      const never = () => new Promise(() => {});
+      Object.defineProperty(navigator, 'storage', { configurable: true, value: { persist: never, persisted: never, estimate: never } });
+      const S = await import('/js/storage/index.js?itp1');
+      const t = performance.now();
+      const db = await S.getDB(); const s = await S.getSettings();
+      const openMs = performance.now() - t;
+      const t2 = performance.now(); const est = await S.estimate(); const estMs = performance.now() - t2;
+      return { openMs, k: s.k, stores: db.objectStoreNames.length, est, estMs };
+    });
+    expect(r.openMs).toBeLessThan(1500);
+    expect(r).toMatchObject({ k: 6, stores: 4, est: null });
+    expect(r.estMs).toBeLessThan(4000);
+  });
+
+  test('(h2) persist() rejecting (NotAllowedError) resolves null and still records persistAsked; estimate() rejecting gives null', async ({ context }) => {
+    const { page } = await openStoragePage(context);
+    const r = await page.evaluate(async () => {
+      const rej = () => Promise.reject(new DOMException('no', 'NotAllowedError'));
+      Object.defineProperty(navigator, 'storage', { configurable: true, value: { persist: rej, persisted: () => Promise.resolve(false), estimate: rej } });
+      const S = await import('/js/storage/index.js?itp2');
+      const granted = await S.requestPersist();
+      return { granted, asked: (await S.getSettings()).persistAsked, est: await S.estimate() };
+    });
+    expect(r).toEqual({ granted: null, asked: true, est: null });
+  });
+
+  test('(h3) indexedDB.databases() and the durability option are never touched by the open path', async ({ context }) => {
+    const { page } = await openStoragePage(context);
+    const r = await page.evaluate(async () => {
+      let databases = 0, tx = 0;
+      IDBFactory.prototype.databases = function () { databases++; return new Promise(() => {}); };
+      const o = IDBDatabase.prototype.transaction;
+      IDBDatabase.prototype.transaction = function (...a) { if (a[2]) tx++; return o.apply(this, a); };
+      const S = await import('/js/storage/index.js?itp3');
+      await S.getDB(); await S.getSettings();
+      IDBDatabase.prototype.transaction = o;
+      return { databases, durabilityOnRead: tx };
+    });
+    expect(r).toEqual({ databases: 0, durabilityOnRead: 0 });
+  });
+
+  test('(h4) two silent first opens, third answers: the library opens within the 10 s budget; the open trace says what happened', async ({ context }) => {
+    test.setTimeout(30_000);
+    const { page } = await openStoragePage(context);
+    const r = await page.evaluate(async () => {
+      const orig = IDBFactory.prototype.open; let calls = 0;
+      IDBFactory.prototype.open = function (...a) { calls++; return calls <= 2 ? {} : orig.apply(this, a); };
+      const S = await import('/js/storage/index.js?itp4');
+      const t = performance.now(); const db = await S.getDB(); const ms = performance.now() - t;
+      IDBFactory.prototype.open = orig;
+      return { calls, ms, stores: db.objectStoreNames.length, trace: S.getOpenTrace().join('\n') };
+    });
+    expect(r.calls).toBe(3);
+    expect(r.ms).toBeLessThan(9000);
+    expect(r.stores).toBe(4);
+    expect(r.trace).toMatch(/open#1 start secure=true framed=false/);
+    expect(r.trace).toMatch(/open#2 silent/);
+    expect(r.trace).toMatch(/open#3 success/);
+  });
 });

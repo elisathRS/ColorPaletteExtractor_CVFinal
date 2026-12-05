@@ -4,7 +4,7 @@ const { test, expect } = require('@playwright/test');
 
 const norm = (s) => String(s).replace(/\s+/g, ' ').trim();
 const H2_IDS = ['opencv', 'wasm', 'indexeddb', 'recover', 'where', 'a11y', 'credits'];
-const H3_IDS = ['lab', 'worker', 'memory', 'privacy-title', 'updates'];
+const H3_IDS = ['lab', 'worker', 'memory', 'privacy-title', 'updates', 'safari'];
 const OLD_IDS = ['page-how', 'opencv', 'kmeans', 'lab', 'wasm', 'worker', 'memory', 'indexeddb', 'privacy', 'updates', 'recover', 'where', 'a11y', 'credits'];
 
 /** Recovery text on the page (ux-spec 7.1 row 6): h2#recover is a direct child of main, so walk its following siblings:
@@ -21,6 +21,28 @@ async function pageRecovery(page) {
       steps: ol ? [...ol.querySelectorAll(':scope > li')].map((li) => n(li.textContent)) : [],
       outro: outro ? n(outro.textContent) : null,
     };
+  });
+}
+
+/** Safari note on the page: h3#safari title, next p = intro, following ol.step-list li = steps. */
+async function pageSafari(page) {
+  return page.evaluate(() => {
+    const n = (s) => s.replace(/\s+/g, ' ').trim();
+    const h = document.getElementById('safari');
+    const intro = h.nextElementSibling; const ol = intro.nextElementSibling;
+    return { title: n(h.textContent), intro: n(intro.textContent), steps: [...ol.querySelectorAll(':scope > li')].map((li) => n(li.textContent)) };
+  });
+}
+
+/** Safari note in the running app: #repair-safari (hidden unless the library fails, so read textContent, not innerText). */
+async function appSafari(page) {
+  await page.goto('/');
+  await expect(page.locator('#repair-safari li')).toHaveCount(3, { timeout: 30_000 });
+  return page.evaluate(() => {
+    const n = (s) => s.replace(/\s+/g, ' ').trim();
+    const b = document.getElementById('repair-safari');
+    const ps = b.querySelectorAll(':scope > p');
+    return { title: n(ps[0].textContent), intro: n(ps[1].textContent), steps: [...b.querySelectorAll(':scope > ol > li')].map((li) => n(li.textContent)) };
   });
 }
 
@@ -78,6 +100,9 @@ for (const path of ['/how-it-works.html', '/how-it-works']) {
         idx((k) => k.cls.includes('page__intro')),
         idx((k) => k.tag === 'ol' && k.cls.includes('journey')),
         idx((k) => k.tag === 'h2' && k.id === 'opencv'),
+        idx((k) => k.tag === 'h2' && k.id === 'recover'),
+        idx((k) => k.tag === 'h3' && k.id === 'safari'),   // after the recovery outro, before "Where it runs"
+        idx((k) => k.tag === 'h2' && k.id === 'where'),
       ];
       expect(order.every((i) => i >= 0), `missing header/lead/journey elements, positions ${order}`).toBe(true);
       expect([...order].sort((a, b) => a - b), `wrong order, positions ${order}`).toEqual(order);
@@ -88,8 +113,17 @@ for (const path of ['/how-it-works.html', '/how-it-works']) {
       await expect(journey.locator(':scope > li.journey__step')).toHaveCount(4);
 
       expect(await page.locator('main h2').evaluateAll((els) => els.map((e) => e.id)), 'h2 ids in order').toEqual(H2_IDS);
-      // Exactly 5 h3 in main, in this order (no unreviewed extra headings, none without an id).
-      await expect(page.locator('main h3')).toHaveCount(5);
+      // Exactly 6 h3 in main, in this order (no unreviewed extra headings, none without an id).
+      await expect(page.locator('main h3')).toHaveCount(6);
+      // Safari block (log row 215): h3#safari, one p, ol.step-list with 3 items, at the END of section 6: right after the "Open the app" link p, right before h2#where.
+      const shape = await page.evaluate(() => {
+        const h = document.getElementById('safari'); const p = h.nextElementSibling; const ol = p && p.nextElementSibling;
+        const prev = h.previousElementSibling; const rec = document.getElementById('recover');
+        return { p: p && p.tagName, ol: !!ol && ol.matches('ol.step-list'), n: ol ? ol.querySelectorAll(':scope > li').length : -1,
+          afterOpenApp: !!prev && prev.tagName === 'P' && !!prev.querySelector('a[href="/"]') && !!(rec.compareDocumentPosition(prev) & Node.DOCUMENT_POSITION_FOLLOWING),
+          beforeWhere: !!ol && !!ol.nextElementSibling && ol.nextElementSibling.id === 'where' };
+      });
+      expect(shape, 'h3#safari block shape').toEqual({ p: 'P', ol: true, n: 3, afterOpenApp: true, beforeWhere: true });
       const h3 = await page.locator('main h3').evaluateAll((els) => els.map((e) => e.id));
       expect(h3, 'h3 ids in order').toEqual(H3_IDS);
 
@@ -150,6 +184,29 @@ for (const path of ['/how-it-works.html', '/how-it-works']) {
       const mutated = { ...app, steps: app.steps.map((s, i) => (i === 5 ? s.replace('Reset app data', 'Reset the library') : s)) };
       expect(parity(app, mutated).length, 'parity() detects a changed step').toBeGreaterThan(0);
       expect(parity(app, { ...app, steps: [...app.steps] }), 'parity() accepts identical text').toEqual([]);
+    });
+
+    test('(4c) Safari note on the page equals #repair-safari in the app (title, intro, 3 steps)', async ({ page, context }) => {
+      await page.goto(path);
+      const onPage = await pageSafari(page);
+      expect(onPage.steps.length, '#safari ol.step-list li count').toBe(3);
+      const app = await appSafari(await context.newPage());
+      expect(app.steps.length).toBe(3);
+      expect(onPage, 'page vs Repair Safari note').toEqual(app);
+    });
+
+    test('(4d) negative control: a mutated Safari step on the page makes (4c) fail', async ({ page, context }) => {
+      await page.route(`**${path}`, async (route) => {
+        const res = await route.fetch();
+        const body = (await res.text()).replace('<strong>Reload the page.</strong> Then check', '<strong>Reload the page.</strong> Now check');
+        await route.fulfill({ response: res, body });
+      });
+      await page.goto(path);
+      const onPage = await pageSafari(page);
+      expect(onPage.steps.length, 'not vacuous: page has 3 steps').toBe(3);
+      const app = await appSafari(await context.newPage());
+      expect(onPage.steps[0], 'mutation reached the page').toContain('Now check');
+      expect(onPage).not.toEqual(app);
     });
 
     test('(5) strict CSP hygiene: no inline style/script, no external loads, no glass in main', async ({ page }) => {

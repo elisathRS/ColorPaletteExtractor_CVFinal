@@ -5,7 +5,7 @@ import { withTimeout, TimeoutError } from '../../public/js/app/async.js';
 import { createStore } from '../../public/js/app/state.js';
 import { fitSize } from '../../public/js/image/prepare.js';
 import { validateFile } from '../../public/js/image/load-file.js';
-import { COPY, formatDate, formatBytes, RECOVER_STEPS } from '../../public/js/ui/copy.js';
+import { COPY, formatDate, formatBytes, RECOVER_STEPS, SAFARI_STEPS } from '../../public/js/ui/copy.js';
 import { clampK, extractTimeoutFor, TIMEOUTS, LIMITS, DEFAULT_SETTINGS } from '../../public/js/app/config.js';
 
 test('withTimeout turns a promise that never settles into a typed timeout', async () => {
@@ -55,4 +55,14 @@ test('copy lint: no technical words or blame words in normal copy (ux-spec §5)'
   walk(COPY);
   for (const s of strings) assert.ok(!banned.test(s), `banned word in: ${s}`);
   assert.equal(RECOVER_STEPS.length, 7);
+});
+
+test('Safari note copy: exactly 3 steps, each a frozen [lead, text] pair', () => {
+  assert.equal(SAFARI_STEPS.length, 3);
+  assert.ok(Object.isFrozen(SAFARI_STEPS), 'list is frozen');
+  for (const step of SAFARI_STEPS) {
+    assert.ok(Object.isFrozen(step), 'step is frozen');
+    assert.equal(step.length, 2);
+    assert.ok(step.every((t) => typeof t === 'string' && t.length > 0));
+  }
 });
