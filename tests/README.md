@@ -52,4 +52,5 @@ Server: `tests/server.mjs` applies `public/_headers` (real CSP). Config: project
 | `contrast-glass` | measured contrast of toolbar, toast + Undo, sheet over white/black, light/dark; reducedMotion, forcedColors, contrast:more; F1 expected-fail |
 | `webcam` | capture, tracks stopped, Cancel, denied/none/busy/no-answer, capture label contrast |
 | `states` | extract-timeout (20 s), extract-error, engine 404 + retry, restart engine, export/import |
+| `footer` | 3 links in order + Source code (href, rel noopener, no target); `#btn-footer-reset` is a `<button type=button>` "Reset app data…" (no aria-label/haspopup, after `.footer__links`); `--danger` color, >= 4.5:1 on `--bg` light/dark, underline (2 px under `contrast: more`); 44x44 and focus ring >= 2 px at 1280 and 320; gap >= 24 px (row) / >= 16 px (wrapped, mid width found by sweep, and 320); Tab order; Enter/Space open step 1 (focus Export first, DB unchanged); Cancel/Esc return focus, sheets closed; axe light+dark. Full reset from the footer lives in `reset-app-data` |
 Helpers: `e2e/helpers/app.cjs` (UI), `contrast.cjs` (pixel contrast), `engine.cjs`, `storage.cjs`.

@@ -99,6 +99,29 @@ test.describe('Reset app data', () => {
     expect((await dbState(page)).palettes).toBe(0);
   });
 
+  test('Footer: #btn-footer-reset opens the same flow, full reset, focus returns to the footer button, 0 palettes after reload', async ({ page }) => {
+    const logs = await seed(page);
+    expect((await dbState(page)).palettes).toBe(2); // negative control: data existed before the reset
+    await page.locator('#btn-footer-reset').click();
+    await expect(page.locator('#dialog-reset')).toHaveAttribute('data-step', '1');
+    await runReset(page);
+    await expect(page.locator('#toast')).toContainText('All app data deleted. The app is empty now.');
+    await expect(page.locator('#dialog-reset')).toBeHidden();
+    await expect(page.locator('#btn-footer-reset')).toBeFocused();
+    expect(await page.evaluate(() => document.activeElement === document.body), 'focus is never dropped on body').toBe(false);
+
+    await page.reload();
+    await expect(page.locator('#toolbar')).toBeVisible();
+    await expect(page.locator('#banner-engine')).toBeHidden({ timeout: A.ENGINE_MS });
+    await page.locator('#nav-library').click();
+    await expect(page.locator('#library-grid .library-tile')).toHaveCount(0);
+    const s = await dbState(page);
+    expect(s.palettes, JSON.stringify(s)).toBe(0);
+    expect(s.thumbnails).toBe(0);
+    expect(s.history).toBe(0);
+    expect(logs, logs.join('\n')).toEqual([]);
+  });
+
   test('Cancel (step 1 and step 2) leaves data intact and returns focus to the opener', async ({ page }) => {
     await seed(page);
     await changeK(page);
