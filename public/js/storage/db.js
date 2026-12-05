@@ -88,6 +88,7 @@ function upgrade(db, tx, oldVersion) {
 // ---- shared connection ----------------------------------------------------------------------------------
 let dbPromise = null;   // shared open promise
 let current = null;     // live IDBDatabase
+let gen = 0;            // open generation: closeDB()/deleteDatabase() bump it so a late open does not become `current`
 let stale = false;      // closed because another tab upgraded/deleted: page must reload
 
 /**
@@ -99,7 +100,7 @@ export function openDB({ name = DB_NAME, version = DB_VERSION, timeoutMs = OPEN_
   return new Promise((resolve, reject) => {
     let idb, idbErr = null;
     try { idb = typeof indexedDB === 'undefined' ? null : indexedDB; } catch (e) { idb = null; idbErr = e; }   // touching `indexedDB` can itself throw SecurityError
-    let settled = false, blocked = false, req, timer = 0, soft = 0;
+    let settled = false, blocked = false, sawEvent = false, req, timer = 0, soft = 0;
     const fail = (err) => { if (settled) return; settled = true; clearTimeout(timer); clearTimeout(soft); if (!quiet) emit('error', { error: err }); reject(err); };
     if (idbErr) return fail(toStorageError(idbErr, { phase: 'open' }));   // keep the real error (e.g. SecurityError)
     if (!idb) return fail(new StorageError('UNAVAILABLE', 'IndexedDB is not available in this browser.', rawCause('NotSupportedError', 'indexedDB is undefined or blocked')));
@@ -108,18 +109,21 @@ export function openDB({ name = DB_NAME, version = DB_VERSION, timeoutMs = OPEN_
       note(`open#${attempt} hard timeout ${timeoutMs}ms blocked=${blocked}`);
       fail(blocked
         ? new StorageError('BLOCKED', 'Close other tabs of this app to finish updating.', rawCause('BlockedError', 'indexedDB.open was blocked by another connection'))
-        : new StorageError('OPEN_TIMEOUT', 'The library did not open in time.', rawCause('TimeoutError', attempt > 1 ? `indexedDB.open fired no event after the first attempt either (total ${totalMs || timeoutMs} ms)` : `indexedDB.open fired no event in ${timeoutMs} ms`)));
+        : new StorageError('OPEN_TIMEOUT', 'The library did not open in time.', rawCause('TimeoutError', attempt > 1 ? `indexedDB.open fired no event after ${attempt} attempts (total ${totalMs || timeoutMs} ms)` : `indexedDB.open fired no event in ${timeoutMs} ms`)));
     }, timeoutMs);
     // Soft timeout: a first open that never answers (seen in WebKit) is abandoned early so getDB() can try once more.
     soft = softMs > 0 ? setTimeout(() => {
-      if (blocked) return;
+      if (blocked || sawEvent) return;   // blocked or upgrading is progress, not silence
       note(`open#${attempt} silent for ${softMs}ms, abandoned`);
       const err = new StorageError('OPEN_TIMEOUT', 'The library did not open in time.', rawCause('TimeoutError', `indexedDB.open fired no event in ${softMs} ms`));
       err.soft = true; fail(err);
     }, softMs) : 0;
     try { req = idb.open(name, version); } catch (e) { return fail(toStorageError(e, { phase: 'open' })); }
-    req.onupgradeneeded = (e) => { note(`open#${attempt} upgradeneeded from v${e.oldVersion}`); upgrade(req.result, req.transaction, e.oldVersion); };
-    req.onblocked = () => { note(`open#${attempt} blocked`); blocked = true; emit('blocked'); };
+    req.onupgradeneeded = (e) => { sawEvent = true; note(`open#${attempt} upgradeneeded from v${e.oldVersion}`); upgrade(req.result, req.transaction, e.oldVersion); };
+    req.onblocked = () => {
+      if (settled) return;                                         // late event from an abandoned attempt
+      note(`open#${attempt} blocked`); blocked = true; sawEvent = true; emit('blocked');
+    };
     req.onerror = (e) => {
       e?.preventDefault?.();
       let err = null; try { err = req.error || e?.target?.error || null; } catch { /* ignore */ }
@@ -162,29 +166,35 @@ const MIN_LAST_MS = 3000;
  */
 async function openWithRetry() {
   const t0 = Date.now();
+  const left = () => OPEN_TIMEOUT_MS - (Date.now() - t0);
   for (let attempt = 1; attempt <= 2; attempt++) {
-    try { return await openDB({ softMs: SOFT_TRY_MS, quiet: true, attempt }); }
+    try { return await openDB({ timeoutMs: Math.max(1, left()), softMs: SOFT_TRY_MS, quiet: true, attempt, totalMs: Date.now() - t0 }); }
     catch (err) {
       const retry = err.soft || (err.code === 'UNAVAILABLE' && err.cause?.name === 'UnknownError');
       if (!retry) { emit('error', { error: err }); throw err; }
     }
     await new Promise((r) => setTimeout(r, RETRY_DELAY_MS));
   }
-  const left = Math.max(MIN_LAST_MS, OPEN_TIMEOUT_MS - (Date.now() - t0));
-  return openDB({ timeoutMs: left, attempt: 3, totalMs: (Date.now() - t0) + left });
+  const last = Math.max(MIN_LAST_MS, left());
+  return openDB({ timeoutMs: last, attempt: 3, totalMs: (Date.now() - t0) + last });
 }
 
 /** The one shared connection. Rejects with code VERSION if this tab was closed by another tab's upgrade. */
 export function getDB() {
   if (stale) return Promise.reject(new StorageError('VERSION', 'The app was updated in another tab. Reload to keep working.'));
   if (!dbPromise) {
-    dbPromise = openWithRetry().then((db) => { current = db; return db; }, (err) => { dbPromise = null; throw err; });
+    const g = gen;
+    dbPromise = openWithRetry().then((db) => {
+      if (g !== gen) { db.close(); throw new StorageError('ABORT', 'The library was closed while it was opening.'); }
+      current = db; return db;
+    }, (err) => { if (g === gen) dbPromise = null; throw err; });
   }
   return dbPromise;
 }
 
 /** Close the shared connection (it reopens on the next getDB()). */
 export function closeDB() {
+  gen++;
   if (current) { current.close(); current = null; }
   dbPromise = null;
 }

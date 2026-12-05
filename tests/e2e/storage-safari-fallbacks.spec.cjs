@@ -1,4 +1,4 @@
-// Safari/WebKit fallbacks for js/storage/*: hung first open retried once, storage-disabled mapping, raw cause on every failure.
+// Safari/WebKit fallbacks for js/storage/*: hung first open retried (3 s soft timeout, up to 3 attempts in 10 s), storage-disabled mapping, raw cause on every failure.
 const { test, expect } = require('@playwright/test');
 const { openStoragePage, samplePalette } = require('./helpers/storage.cjs');
 
@@ -30,7 +30,7 @@ test.describe('storage: Safari fallbacks', () => {
         calls++;
         if (calls > 1) return orig.apply(this, a);
         const fake = {}; const self = this;
-        // after the 4 s soft timeout and the retry have started, deliver the first request's success to the abandoned handlers
+        // after the 3 s soft timeout and the retry have started, deliver the first request's success to the abandoned handlers
         setTimeout(() => {
           const real = orig.apply(self, a);
           Object.defineProperty(fake, 'result', { get: () => real.result });
@@ -214,15 +214,21 @@ test.describe('storage: Safari fallbacks', () => {
   test('(h1) navigator.storage.persist/persisted/estimate that never answer do not delay or fail the open', async ({ context }) => {
     const { page } = await openStoragePage(context);
     const r = await page.evaluate(async () => {
-      const never = () => new Promise(() => {});
-      Object.defineProperty(navigator, 'storage', { configurable: true, value: { persist: never, persisted: never, estimate: never } });
+      // NOTE: `index.js?itpN` / `db.js?name` query strings give each test a fresh module instance (own connection, trace and
+      // generation state), but the origin's IndexedDB is shared, and the page's own window.S instance may hold a connection too.
+      const calls = { persist: 0, persisted: 0, estimate: 0 };
+      const never = (k) => () => { calls[k]++; return new Promise(() => {}); };
+      Object.defineProperty(navigator, 'storage', { configurable: true, value: { persist: never('persist'), persisted: never('persisted'), estimate: never('estimate') } });
       const S = await import('/js/storage/index.js?itp1');
       const t = performance.now();
-      const db = await S.getDB(); const s = await S.getSettings();
+      const db = await S.getDB();
+      const callsAtOpen = { ...calls };   // deterministic spy: nothing optional ran before or during the open
+      const s = await S.getSettings();
       const openMs = performance.now() - t;
       const t2 = performance.now(); const est = await S.estimate(); const estMs = performance.now() - t2;
-      return { openMs, k: s.k, stores: db.objectStoreNames.length, est, estMs };
+      return { openMs, k: s.k, stores: db.objectStoreNames.length, est, estMs, callsAtOpen };
     });
+    expect(r.callsAtOpen).toEqual({ persist: 0, persisted: 0, estimate: 0 });
     expect(r.openMs).toBeLessThan(1500);
     expect(r).toMatchObject({ k: 6, stores: 4, est: null });
     expect(r.estMs).toBeLessThan(4000);
@@ -272,5 +278,63 @@ test.describe('storage: Safari fallbacks', () => {
     expect(r.trace).toMatch(/open#1 start secure=true framed=false/);
     expect(r.trace).toMatch(/open#2 silent/);
     expect(r.trace).toMatch(/open#3 success/);
+  });
+
+  // ---- one 10 s budget for all attempts (the controller wraps the open in 12 s) ----
+  test('(i1) attempt 1 silent, attempt 2 blocked -> BLOCKED within the 10 s budget (not ~13 s)', async ({ context }) => {
+    test.setTimeout(30_000);
+    const { page } = await openStoragePage(context);
+    const r = await page.evaluate(async () => {
+      const orig = IDBFactory.prototype.open; let calls = 0;
+      IDBFactory.prototype.open = function () {
+        calls++;
+        if (calls === 1) return {};                                   // silent
+        const fake = {}; setTimeout(() => fake.onblocked?.(), 50); return fake;   // blocked, never answers
+      };
+      const S = await import('/js/storage/db.js?budgetblocked');
+      const t = performance.now();
+      const code = await S.getDB().then(() => 'resolved', (e) => e.code);
+      IDBFactory.prototype.open = orig;
+      return { code, calls, ms: performance.now() - t };
+    });
+    expect(r.code).toBe('BLOCKED');
+    expect(r.calls).toBe(2);
+    expect(r.ms).toBeLessThan(10500);
+  });
+
+  test('(i2) three silent attempts -> OPEN_TIMEOUT after exactly 3 calls within the 10 s budget', async ({ context }) => {
+    test.setTimeout(30_000);
+    const { page } = await openStoragePage(context);
+    const r = await page.evaluate(async () => {
+      const orig = IDBFactory.prototype.open; let calls = 0;
+      IDBFactory.prototype.open = function () { calls++; return {}; };
+      const S = await import('/js/storage/db.js?budgetsilent');
+      const t = performance.now();
+      const e = await S.getDB().then(() => null, (x) => ({ code: x.code, cm: x.cause?.message }));
+      IDBFactory.prototype.open = orig;
+      return { e, calls, ms: performance.now() - t };
+    });
+    expect(r.e.code).toBe('OPEN_TIMEOUT');
+    expect(r.e.cm).toMatch(/after 3 attempts/);
+    expect(r.calls).toBe(3);
+    expect(r.ms).toBeLessThan(10500);
+  });
+
+  test('(i3) a getDB() that resolves after closeDB() closes its connection and does not become the shared one', async ({ context }) => {
+    const { page } = await openStoragePage(context);
+    const r = await page.evaluate(async () => {
+      const S = await import('/js/storage/db.js?generation');
+      const origClose = IDBDatabase.prototype.close; let closes = 0;
+      IDBDatabase.prototype.close = function () { closes++; return origClose.call(this); };
+      const pending = S.getDB().then(() => 'resolved', (e) => e.code);
+      S.closeDB();                                                    // before the open finished
+      const first = await pending;
+      const fresh = await S.getDB();                                  // a later getDB opens a new, usable connection
+      IDBDatabase.prototype.close = origClose;
+      return { first, closes, usable: !!fresh.transaction('settings').objectStore('settings') };
+    });
+    expect(r.first).toBe('ABORT');
+    expect(r.closes).toBeGreaterThanOrEqual(1);
+    expect(r.usable).toBe(true);
   });
 });

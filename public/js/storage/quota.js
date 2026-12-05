@@ -26,7 +26,7 @@ export function persisted() {
 
 /**
  * Ask the browser to keep the library (page only; never awaited by the open path). Resolves to true | false | null
- * (unsupported, rejected or silent for 2.5 s). Records persistAsked=true either way; a settings failure is not fatal.
+ * (unsupported, rejected or silent for 8 s). Records persistAsked=true either way; a settings failure is not fatal.
  */
 export async function requestPersist() {
   const granted = await optional(async () => {
@@ -49,13 +49,19 @@ export async function probeStorage({ timeoutMs = 4000 } = {}) {
   r.persist = typeof navigator !== 'undefined' && navigator.storage?.persist ? 'supported' : 'unsupported';
   if (!idb) return r;
   const NAME = 'palette-extractor-probe';
-  const step = (p) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error(`no answer in ${timeoutMs} ms`), { name: 'TimeoutError' })), timeoutMs))]);
+  const timers = [];
+  const step = (p) => new Promise((res, rej) => {
+    const t = setTimeout(() => rej(Object.assign(new Error(`no answer in ${timeoutMs} ms`), { name: 'TimeoutError' })), timeoutMs);
+    timers.push(t);
+    p.then((v) => { clearTimeout(t); res(v); }, (e) => { clearTimeout(t); rej(e); });
+  });
+  let abandoned = false;   // set once the open step timed out: a late connection must be closed, not leaked
   let db;
   try {
     db = await step(new Promise((res, rej) => {
       const q = idb.open(NAME, 1);
       q.onupgradeneeded = () => q.result.createObjectStore('t', { keyPath: 'k' });
-      q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error || new Error('open failed')); q.onblocked = () => {};
+      q.onsuccess = () => { if (abandoned) { q.result.close(); return; } res(q.result); }; q.onerror = () => rej(q.error || new Error('open failed')); q.onblocked = () => {};
     }));
     r.open = 'ok';
     await step(new Promise((res, rej) => {
@@ -68,7 +74,7 @@ export async function probeStorage({ timeoutMs = 4000 } = {}) {
       q.onsuccess = () => (q.result?.blob?.size === 1 ? res() : rej(new Error('blob came back empty'))); q.onerror = () => rej(q.error);
     }));
     r.blobRead = 'ok';
-  } catch (e) { const k = r.open === null ? 'open' : r.write === null ? 'write' : 'blobRead'; r[k] = msg(e); }
-  finally { try { db?.close(); idb.deleteDatabase(NAME); } catch { /* ignore */ } }
+  } catch (e) { if (r.open === null) abandoned = true; const k = r.open === null ? 'open' : r.write === null ? 'write' : 'blobRead'; r[k] = msg(e); }
+  finally { timers.forEach(clearTimeout); try { db?.close(); idb.deleteDatabase(NAME); } catch { /* ignore */ } }
   return r;
 }
