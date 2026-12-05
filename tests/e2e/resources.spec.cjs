@@ -2,43 +2,42 @@
 // nav.link-cards > ul > li > a.link-card ; section.link-group[aria-labelledby] > h2[id] + ul.link-list[role=list] > li.link-list__item > a + .link-list__desc
 const { test, expect } = require('@playwright/test');
 
-const REPO = 'https://github.com/elisathRS/ColorPaletteExtractor_CVFinal';
-// The 24 external URLs that existed before the redesign (git show HEAD:public/resources.html). None may be dropped.
+// The 28 external URLs of the pre-redesign page (git show HEAD~4:public/resources.html, incl. guide and repo root). None may be dropped.
 const EXISTING_URLS = [
-  `${REPO}/blob/main/docs/00-architecture.md`,
-  `${REPO}/blob/main/docs/01-opencvjs-api-and-loading.md`,
-  `${REPO}/blob/main/docs/02-webassembly-memory-and-workers.md`,
-  `${REPO}/blob/main/docs/03-indexeddb-storage.md`,
-  `${REPO}/blob/main/docs/04-netlify-deployment.md`,
-  `${REPO}/blob/main/docs/05-troubleshooting-hangs-devtools.md`,
-  `${REPO}/blob/main/docs/ux-spec.md`,
-  'https://docs.opencv.org/4.13.0/d5/d10/tutorial_js_root.html',
-  'https://docs.opencv.org/4.13.0/d0/d84/tutorial_js_usage.html',
-  'https://docs.opencv.org/4.13.0/opencv.js',
-  'https://docs.opencv.org/4.13.0/d1/d5c/tutorial_py_kmeans_opencv.html',
-  'https://docs.opencv.org/4.13.0/de/d4d/tutorial_py_kmeans_understanding.html',
-  'https://developer.mozilla.org/en-US/docs/WebAssembly',
-  'https://webassembly.org/',
-  'https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Using_web_workers',
-  'https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia',
-  'https://developer.mozilla.org/en-US/docs/Web/API/Window/createImageBitmap',
-  'https://developer.mozilla.org/en-US/docs/Web/API/IndexedDB_API/Using_IndexedDB',
-  'https://developer.mozilla.org/en-US/docs/Web/API/Storage_API',
-  'https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria',
-  'https://developer.chrome.com/docs/devtools/storage/indexeddb',
-  'https://docs.netlify.com/manage/routing/headers/',
-  'https://developer.mozilla.org/en-US/docs/Web/HTTP/CSP',
-  'https://playwright.dev/',
-  'https://developer.apple.com/design/human-interface-guidelines/',
-  'https://www.w3.org/TR/WCAG22/',
-  REPO,
+  "https://cvfinal-doc-scanner.netlify.app/guide/",
+  "https://developer.apple.com/design/human-interface-guidelines/",
+  "https://developer.chrome.com/docs/devtools/storage/indexeddb",
+  "https://developer.mozilla.org/en-US/docs/Web/API/IndexedDB_API/Using_IndexedDB",
+  "https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia",
+  "https://developer.mozilla.org/en-US/docs/Web/API/Storage_API",
+  "https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria",
+  "https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Using_web_workers",
+  "https://developer.mozilla.org/en-US/docs/Web/API/Window/createImageBitmap",
+  "https://developer.mozilla.org/en-US/docs/Web/HTTP/CSP",
+  "https://developer.mozilla.org/en-US/docs/WebAssembly",
+  "https://docs.netlify.com/manage/routing/headers/",
+  "https://docs.opencv.org/4.13.0/d0/d84/tutorial_js_usage.html",
+  "https://docs.opencv.org/4.13.0/d1/d5c/tutorial_py_kmeans_opencv.html",
+  "https://docs.opencv.org/4.13.0/d5/d10/tutorial_js_root.html",
+  "https://docs.opencv.org/4.13.0/de/d4d/tutorial_py_kmeans_understanding.html",
+  "https://docs.opencv.org/4.13.0/opencv.js",
+  "https://github.com/elisathRS/ColorPaletteExtractor_CVFinal",
+  "https://github.com/elisathRS/ColorPaletteExtractor_CVFinal/blob/main/docs/00-architecture.md",
+  "https://github.com/elisathRS/ColorPaletteExtractor_CVFinal/blob/main/docs/01-opencvjs-api-and-loading.md",
+  "https://github.com/elisathRS/ColorPaletteExtractor_CVFinal/blob/main/docs/02-webassembly-memory-and-workers.md",
+  "https://github.com/elisathRS/ColorPaletteExtractor_CVFinal/blob/main/docs/03-indexeddb-storage.md",
+  "https://github.com/elisathRS/ColorPaletteExtractor_CVFinal/blob/main/docs/04-netlify-deployment.md",
+  "https://github.com/elisathRS/ColorPaletteExtractor_CVFinal/blob/main/docs/05-troubleshooting-hangs-devtools.md",
+  "https://github.com/elisathRS/ColorPaletteExtractor_CVFinal/blob/main/docs/ux-spec.md",
+  "https://playwright.dev/",
+  "https://webassembly.org/",
+  "https://www.w3.org/TR/WCAG22/",
 ];
 const GUIDE = 'https://cvfinal-doc-scanner.netlify.app/guide/';
 
-test('the fixed list holds the 24 pre-redesign URLs plus the repo root (guards the list itself)', () => {
-  // no duplicates in the fixed list
-  expect(new Set(EXISTING_URLS).size).toBe(EXISTING_URLS.length);
-  expect(EXISTING_URLS.length).toBeGreaterThanOrEqual(24);
+test('the fixed list holds the 28 pre-redesign URLs, no duplicates (guards the list itself)', () => {
+  expect(new Set(EXISTING_URLS).size).toBe(28);
+  expect(EXISTING_URLS.length).toBe(28);
 });
 
 for (const path of ['/resources.html', '/resources']) {
@@ -66,7 +65,7 @@ for (const path of ['/resources.html', '/resources']) {
       await expect(page.locator('main')).toContainText("These links open other websites. This app doesn\u2019t send them anything.");
     });
 
-    test('every pre-existing URL is still an a[href]', async ({ page }) => {
+    test('all 28 pre-existing URLs are still an a[href]', async ({ page }) => {
       await page.goto(path);
       const hrefs = await page.$$eval('a[href]', (as) => as.map((a) => a.getAttribute('href')));
       const missing = EXISTING_URLS.filter((u) => !hrefs.includes(u));
@@ -139,6 +138,37 @@ for (const path of ['/resources.html', '/resources']) {
       await page.goto(path);
       await expect(page.locator('script')).toHaveCount(0);
       await expect(page.locator('[style]')).toHaveCount(0);
+    });
+
+    test('link counts: 39 in cards + groups, 40 a[href] in main (incl. the back link)', async ({ page }) => {
+      await page.goto(path);
+      await expect(page.locator('nav.link-cards a, section.link-group a')).toHaveCount(39);
+      await expect(page.locator('main a[href]')).toHaveCount(40);
+    });
+
+    test('every list link and card is >= 44 px tall', async ({ page }) => {
+      await page.goto(path);
+      const heights = await page.$$eval('.link-list__item a, a.link-card', (as) => as.map((a) => ({ href: a.getAttribute('href'), h: a.getBoundingClientRect().height })));
+      expect(heights.length).toBe(39);
+      const short = heights.filter((x) => x.h < 44);
+      expect(short, 'links shorter than 44 px').toEqual([]);
+    });
+
+    test('no horizontal scroll at 320 px wide (WCAG 1.4.10 Reflow)', async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 640 });
+      await page.goto(path);
+      const m = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
+      expect(m.sw, `scrollWidth ${m.sw} > clientWidth ${m.cw}`).toBeLessThanOrEqual(m.cw);
+    });
+
+    test('200% text at 1280x800: no horizontal scroll, every link visible (WCAG 1.4.4 Resize text)', async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.goto(path);
+      await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+      const m = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
+      expect(m.sw, `scrollWidth ${m.sw} > clientWidth ${m.cw}`).toBeLessThanOrEqual(m.cw);
+      const hidden = await page.$$eval('main a[href]', (as) => as.filter((a) => { const r = a.getBoundingClientRect(); const cs = getComputedStyle(a); return r.width < 1 || r.height < 1 || cs.visibility === 'hidden' || cs.display === 'none' || r.right > document.documentElement.clientWidth + 1 || r.left < -1; }).map((a) => a.getAttribute('href')));
+      expect(hidden, 'links clipped or hidden at 200% text').toEqual([]);
     });
   });
 }
