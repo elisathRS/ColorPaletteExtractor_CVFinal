@@ -364,7 +364,11 @@ test.describe('Footer', () => {
           IDBDatabase.prototype.transaction = function (...a) {
             const tx = realTx.apply(this, a);
             if (!window.__hang) return tx;
-            return new Proxy(tx, { get: (t, prop) => (prop === 'objectStore' ? () => hangStore() : (typeof t[prop] === 'function' ? t[prop].bind(t) : t[prop])) });
+            // the real tx has no requests and would auto-commit (resolving the app's promise with undefined): swallow its completion handlers so the app waits forever
+            return new Proxy(tx, {
+              get: (t, prop) => (prop === 'objectStore' ? () => hangStore() : prop === 'addEventListener' ? () => {} : (typeof t[prop] === 'function' ? t[prop].bind(t) : t[prop])),
+              set: (t, prop, v) => { if (/^on(complete|abort|error)$/.test(String(prop))) return true; t[prop] = v; return true; },
+            });
           };
         }
       }, kind);
