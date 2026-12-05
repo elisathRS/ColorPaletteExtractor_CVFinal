@@ -130,7 +130,7 @@ Expect `DEPLOY OK`. Then, in the browser:
 
 ## 6. How the team was built: the orchestrator's summary
 
-This project was built by a team of Claude Code agents, coordinated by the orchestrator **Atlas**. Each agent owns one layer, hands work back through the orchestrator, and goes through peer review before acceptance. The rules are in `CLAUDE.md`, the roles in `docs/expert-roster.md`, and every task, hand-off, review verdict and decision is logged in `docs/handoff-log.md` (rows 1–290 at the time of writing).
+This project was built by a team of Claude Code agents, coordinated by the orchestrator **Atlas**. Each agent owns one layer, hands work back through the orchestrator, and goes through peer review before acceptance. The rules are in `CLAUDE.md`, the roles in `docs/expert-roster.md`, and every task, hand-off, review verdict and decision is logged in `docs/handoff-log.md` (rows 1–292 at the time of writing).
 
 **How it ran.** The owner gave the build request to Atlas. Atlas ran in the main Claude Code session (as the owner asked) and launched each expert as its own subagent with the Agent tool, several in parallel whenever their inputs were ready. Experts never talked to each other directly: each one returned a hand-off report (Summary · Files · Tests · Interfaces · Risks · Next) to Atlas, and Atlas passed files and summaries to the next expert in a task card.
 
@@ -162,9 +162,9 @@ This project was built by a team of Claude Code agents, coordinated by the orche
 8. **Resources and How it works (rows 145–166, 182–206):** Loom (HTML), Sable (CSS) and Wren (copy) reorganized both pages like the course sample; Vera tested them.
 9. **Safari (rows 167–181, 207–244, 279):** Ledger hardened the IndexedDB open path, Forge reviewed it, Loom added Repair diagnostics and Safari help, Vera tested it. The owner confirmed the library works in Safari with "Prevent cross-site tracking" on.
 10. **Footer (rows 245–278):** Wren (spec) ∥ Sable (red style) ∥ Loom (Source code link and **Reset app data** button) ∥ Vera (tests). Reviews found two bugs (a 10 s dead click when the library was broken, focus lost on close), and Loom fixed both in two more rounds.
-11. **Footer label (rows 279–290):** the owner asked to drop the "…" from the footer button. Atlas, run as a subagent without the Agent tool, made that one-label edit itself (row 281). To keep the rule that experts own their files, Atlas then sent it to each owner for review: Loom (HTML) and Vera (tests) adopted it, Wren requested changes to three stale spec sentences and fixed them in round 2, and Sable updated her CSS comment and ui-spec.
+11. **Footer label (rows 279–292):** the owner asked to drop the "…" from the footer button. Atlas, run as a subagent without the Agent tool, made that one-label edit itself (row 281). To keep the rule that experts own their files, Atlas then sent it to each owner for review: Loom (HTML) and Vera (tests) adopted it, Wren requested changes to three stale spec sentences and fixed them in round 2, and Sable updated her CSS comment and ui-spec.
 
-**Results:** 28/28 unit tests and 84/84 browser tests pass. The final reviews were APPROVE or APPROVE WITH NITS, and every nit was fixed before Atlas accepted the work.
+**Results:** at release, 28/28 unit tests and 84/84 browser tests passed. Today (log row 291) 29/29 unit tests and 220/220 browser tests pass. The final reviews were APPROVE or APPROVE WITH NITS, and every nit was fixed before Atlas accepted the work.
 
 ## 7. Known limitations
 
