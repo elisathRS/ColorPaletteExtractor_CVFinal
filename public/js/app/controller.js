@@ -399,9 +399,9 @@ function onDb(ev) {
   }
   if (flags.resetting) return;
   const st = store.get().db.status;
-  if (ev.type === 'blocked' && (st === 'opening' || st === 'blocked' || st === 'failed')) store.set({ db: { status: 'blocked' } });
-  else if (ev.type === 'versionchange') store.set({ db: { status: 'outdated' } });
-  else if (ev.type === 'closed' && ev.reason === 'abnormal' && st === 'ready') store.set({ db: { status: 'failed' } });
+  if (ev.type === 'blocked' && (st === 'opening' || st === 'blocked' || st === 'failed')) store.set({ db: { ...store.get().db, status: 'blocked' } });
+  else if (ev.type === 'versionchange') store.set({ db: { ...store.get().db, status: 'outdated' } });
+  else if (ev.type === 'closed' && ev.reason === 'abnormal' && st === 'ready') store.set({ db: { ...store.get().db, status: 'failed' } });
 }
 
 // =================================================================== library actions + sheets

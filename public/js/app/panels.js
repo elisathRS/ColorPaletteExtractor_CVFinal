@@ -1,5 +1,6 @@
 // Settings sheet, Repair sheet, Rename dialog and Reset dialog (all native <dialog>, see ui/sheets.js).
 import { DB_NAME, DB_VERSION, getDB, setSettings, countPalettes, estimate, persisted, resetLibrary } from '../storage/index.js';
+import * as storage from '../storage/index.js';
 import { store } from './state.js';
 import { client, restartEngine } from './engine.js';
 import { TIMEOUTS, LIMITS, DEFAULT_SETTINGS, OPENCV_VERSION, clampK } from './config.js';
@@ -102,11 +103,50 @@ function buildHelp() {
 
 function libraryError(db) {
   if (!db.code && !db.causeName && !db.causeMessage && !db.message) return 'None';
-  const cause = db.causeName || db.causeMessage ? `${db.causeName || 'Error'}: ${db.causeMessage || ''}`.trim() : (db.message || '');
+  const cause = db.causeName || db.causeMessage ? [db.causeName, db.causeMessage].filter(Boolean).join(': ') : (db.message || '');
   return [db.code, cause].filter(Boolean).join(' · ');
 }
 
+function idbAvailable() {
+  try { return typeof indexedDB !== 'undefined' && indexedDB ? 'Yes' : 'No'; } catch (e) { return `No (${e?.name || 'Error'})`; }
+}
+
+function settingsReadStatus() {   // additive field from the storage layer, if it exposes one
+  try {
+    let v = storage.lastSettingsError;
+    if (typeof v === 'function') v = v();
+    if (!v) return 'OK';
+    return typeof v === 'string' ? v : [v.code, [v.name, v.message].filter(Boolean).join(': ')].filter(Boolean).join(' · ') || 'OK';
+  } catch { return 'OK'; }
+}
+
+function renderDetails(heap) {
+  const s = store.get(), info = client.readyInfo;
+  const rows = [
+    ['OpenCV', `OpenCV ${info?.opencv || OPENCV_VERSION}`],
+    ['Engine memory', heap ? `${heap} bytes` : COPY.notAvailable],
+    ['Engine restarts', String(client.restarts)],
+    ['Database', `${DB_NAME}, version ${DB_VERSION}`],
+    ['Library status', s.db.status || 'None'],
+    ['Library error', libraryError(s.db)],
+    ['Settings read', settingsReadStatus()],
+    ['Browser', navigator.userAgent],
+    ['IndexedDB available', idbAvailable()],
+    ['Site address', location.origin],
+    ['Secure page', window.isSecureContext ? 'Yes' : 'No'],
+  ];
+  const dl = $('repair-details-list'); clear(dl);
+  for (const [k, v] of rows) dl.append(el('dt', { text: k }), el('dd', { text: v }));
+  dl.dataset.text = rows.map(([k, v]) => `${k}: ${v}`).join('\n');
+}
+
 async function refreshRepair() {
+  renderDetails(null);          // details always render, even if a later await fails
+  let heap = null;
+  try { await refreshRepairBody((h) => { heap = h; }); } finally { renderDetails(heap); }
+}
+
+async function refreshRepairBody(setHeap) {
   const s = store.get();
   $('repair-intro').textContent = s.db.status === 'repair' ? COPY.repairIntroRepair : COPY.repairIntro;
   // engine
@@ -115,6 +155,7 @@ async function refreshRepair() {
   const usable = eng === 'ready' || eng === 'busy';
   let heap = null;
   if (usable) { try { heap = (await withTimeout(client.info(), TIMEOUTS.infoMs, 'INFO_TIMEOUT')).heapBytes; } catch { heap = null; } }
+  setHeap(heap);
   $('repair-engine-memory').textContent = heap ? COPY.engineMemory(Math.round(heap / 1048576)) : `Engine memory: ${COPY.notAvailable}`;
   $('btn-restart-engine').setAttribute('aria-disabled', String(eng === 'restarting'));
   // library
@@ -125,23 +166,6 @@ async function refreshRepair() {
   const [est, pers] = await Promise.all([withTimeout(estimate(), TIMEOUTS.infoMs).catch(() => null), withTimeout(persisted(), TIMEOUTS.infoMs).catch(() => null)]);
   $('repair-storage-used').textContent = est ? COPY.storageUsingAbout(formatBytes(est.usage), formatBytes(est.quota)) : COPY.storageUnknown;
   $('repair-storage-persist').textContent = pers === true ? COPY.persistYes : pers === false ? COPY.persistNo : COPY.storageUnknown;
-  // technical details
-  const info = client.readyInfo;
-  const rows = [
-    ['OpenCV', `OpenCV ${info?.opencv || OPENCV_VERSION}`],
-    ['Engine memory', heap ? `${heap} bytes` : COPY.notAvailable],
-    ['Engine restarts', String(client.restarts)],
-    ['Database', `${DB_NAME}, version ${DB_VERSION}`],
-    ['Library status', s.db.status || 'None'],
-    ['Library error', libraryError(s.db)],
-    ['Browser', navigator.userAgent],
-    ['IndexedDB available', typeof indexedDB !== 'undefined' ? 'Yes' : 'No'],
-    ['Site address', location.origin],
-    ['Secure page', window.isSecureContext ? 'Yes' : 'No'],
-  ];
-  const dl = $('repair-details-list'); clear(dl);
-  for (const [k, v] of rows) dl.append(el('dt', { text: k }), el('dd', { text: v }));
-  dl.dataset.text = rows.map(([k, v]) => `${k}: ${v}`).join('\n');
 }
 
 export function initRepair() {
