@@ -109,6 +109,7 @@ test.describe('Reset app data', () => {
     await expect(page.locator('#dialog-reset')).toBeHidden();
     await expect(page.locator('#btn-footer-reset')).toBeFocused();
     expect(await page.evaluate(() => document.activeElement === document.body), 'focus is never dropped on body').toBe(false);
+    for (const id of ['#sheet-settings', '#sheet-repair']) await expect(page.locator(id)).toBeHidden();
 
     await page.reload();
     await expect(page.locator('#toolbar')).toBeVisible();

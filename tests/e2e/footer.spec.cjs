@@ -140,7 +140,7 @@ test.describe('Footer', () => {
         expect(o.w, `${sel} ring width`).toBeGreaterThanOrEqual(2);
       }
       // negative control: an unfocused control shows no ring
-      await page.locator('body').click({ position: { x: 1, y: 1 } });
+      await page.evaluate(() => document.activeElement.blur());
       expect(await page.locator(RESET).evaluate((e) => !e.matches(':focus-visible') && getComputedStyle(e).outlineStyle === 'none')).toBe(true);
     });
   }
@@ -152,15 +152,25 @@ test.describe('Footer', () => {
     expect(isWrapped(m), 'at 1280 the button shares the row').toBe(false);
     expect(nearestLinkGap(m), 'row gap').toBeGreaterThanOrEqual(24);
 
-    // sweep down to find a width where the 3 links stay on one row and only the button wrapped
-    let mid = null;
+    // mid-row width: still one row, 24 px gap
+    await page.setViewportSize({ width: 700, height: 800 });
+    m = await rects(page);
+    if (!isWrapped(m)) expect(nearestLinkGap(m), 'row gap at 700').toBeGreaterThanOrEqual(24);
+    else expect(nearestLinkGap(m), 'wrapped gap at 700').toBeGreaterThanOrEqual(16);
+
+    // sweep every width: wherever only the button wrapped (links on one row), gap >= 16; need at least 3 such widths
+    const onlyButtonWrapped = [];
     for (let w = 1100; w >= 320; w -= 10) {
       await page.setViewportSize({ width: w, height: 800 });
       m = await rects(page);
-      if (isWrapped(m) && linksOneRow(m)) { mid = { w, gap: nearestLinkGap(m) }; break; }
+      if (isWrapped(m) && linksOneRow(m)) {
+        onlyButtonWrapped.push(w);
+        expect(nearestLinkGap(m), `wrapped gap at ${w} px`).toBeGreaterThanOrEqual(16);
+      } else if (!isWrapped(m)) {
+        expect(nearestLinkGap(m), `row gap at ${w} px`).toBeGreaterThanOrEqual(24);
+      }
     }
-    expect(mid, 'a width exists where only the button wraps (links on one row, button below)').not.toBeNull();
-    expect(mid.gap, `wrapped gap at ${mid && mid.w} px`).toBeGreaterThanOrEqual(16);
+    expect(onlyButtonWrapped.length, `widths where only the button wraps: ${onlyButtonWrapped}`).toBeGreaterThanOrEqual(3);
 
     await page.setViewportSize({ width: 320, height: 800 });
     m = await rects(page);
@@ -169,7 +179,7 @@ test.describe('Footer', () => {
     // links never overlap each other or the button at 320
     const all = [...m.links, m.reset];
     for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
-      expect(dist(all[i], all[j]) >= 0 && !(all[i].x < all[j].r && all[j].x < all[i].r && all[i].y < all[j].b && all[j].y < all[i].b), `controls ${i}/${j} overlap`).toBe(true);
+      expect(!(all[i].x < all[j].r && all[j].x < all[i].r && all[i].y < all[j].b && all[j].y < all[i].b), `controls ${i}/${j} overlap`).toBe(true);
     }
   });
 
@@ -195,7 +205,7 @@ test.describe('Footer', () => {
       await page.locator(RESET).focus();
       await expect(page.locator('#dialog-reset')).toBeHidden();
       const before = await dbState(page);
-      await page.keyboard.press(key === 'Space' ? 'Space' : 'Enter');
+      await page.keyboard.press(key);
       await expect(page.locator('#dialog-reset')).toBeVisible();
       await expect(page.locator('#dialog-reset')).toHaveAttribute('data-step', '1');
       await expect(page.locator('#reset-title')).toHaveText('Reset app data?');
@@ -248,6 +258,68 @@ test.describe('Footer', () => {
     expect(before.palettes).toBe(1);
   });
 
+  test('contrast: more keeps >= 4.5:1; forced colors keep the underline and drop --danger', async ({ page }) => {
+    await A.openApp(page);
+    await page.emulateMedia({ contrast: 'more' });
+    const bg = await resolveColor(page, 'var(--bg)');
+    const c = await page.locator(RESET).evaluate((e) => (getComputedStyle(e).color.match(/[\d.]+/g) || []).slice(0, 3).map(Number));
+    expect(ratio(c, bg), 'contrast under contrast:more').toBeGreaterThanOrEqual(4.5);
+    await page.emulateMedia({ contrast: 'no-preference', forcedColors: 'active' });
+    const f = await page.locator(RESET).evaluate((e) => { const s = getComputedStyle(e); return { line: s.textDecorationLine, color: (s.color.match(/[\d.]+/g) || []).slice(0, 3).map(Number) }; });
+    expect(f.line).toContain('underline');
+    expect(f.color, 'forced colors replace --danger').not.toEqual(await resolveColor(page, 'var(--danger)'));
+    // negative control: without forced colors the color IS --danger
+    await page.emulateMedia({ forcedColors: 'none' });
+    expect(await page.locator(RESET).evaluate((e) => (getComputedStyle(e).color.match(/[\d.]+/g) || []).slice(0, 3).map(Number))).toEqual(await resolveColor(page, 'var(--danger)'));
+  });
+
+  for (const scheme of ['light', 'dark']) {
+    test(`focus ring color has >= 3:1 against --bg (${scheme})`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await A.openApp(page);
+      await page.locator(RESET).focus();
+      await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Tab');
+      const ring = await page.locator(RESET).evaluate((e) => { const s = getComputedStyle(e); return { ok: e.matches(':focus-visible'), c: (s.outlineColor.match(/[\d.]+/g) || []).slice(0, 3).map(Number) }; });
+      expect(ring.ok).toBe(true);
+      expect(ratio(ring.c, await resolveColor(page, 'var(--bg)')), 'ring vs --bg').toBeGreaterThanOrEqual(3);
+    });
+  }
+
+  test('#btn-footer-reset is the last tab stop: Tab leaves the app controls', async ({ page }) => {
+    await A.openApp(page);
+    await page.locator(RESET).focus();
+    await page.keyboard.press('Tab');
+    const where = await page.evaluate(() => { const e = document.activeElement; return { inFooter: !!(e && e.closest && e.closest('#footer')), id: e && e.id, tag: e && e.tagName }; });
+    expect(where.inFooter, JSON.stringify(where)).toBe(false);
+    expect(where.id).not.toBe('btn-footer-reset');
+    // negative control: from the first link, Tab stays inside the footer
+    await page.locator('#footer .footer__links a').first().focus();
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate(() => !!document.activeElement.closest('#footer'))).toBe(true);
+  });
+
+  test('focus fallback: opener gone -> footer button; footer button gone too -> visible view h1 (never body)', async ({ page }) => {
+    await A.openApp(page);
+    await page.locator('#btn-repair').click();
+    await expect(page.locator('#sheet-repair')).toBeVisible();
+    await page.locator('#btn-open-reset').click();
+    await expect(page.locator('#dialog-reset')).toBeVisible();
+    await page.locator('#sheet-repair').evaluate((d) => d.close());   // the opener now sits in a closed dialog
+    await page.locator('#btn-reset-cancel').click();
+    await expect(page.locator('#dialog-reset')).toBeHidden();
+    await expect(page.locator(RESET)).toBeFocused();
+
+    await page.locator('#btn-repair').click();
+    await page.locator('#btn-open-reset').click();
+    await expect(page.locator('#dialog-reset')).toBeVisible();
+    await page.locator('#sheet-repair').evaluate((d) => d.close());
+    await page.locator(RESET).evaluate((b) => { b.hidden = true; b.style.display = 'none'; });
+    await page.locator('#btn-reset-cancel').click();
+    await expect(page.locator('#dialog-reset')).toBeHidden();
+    const f = await page.evaluate(() => { const e = document.activeElement; return { tag: e.tagName, inView: !!e.closest('.view:not([hidden])') }; });
+    expect(f, 'focus on the visible view h1, not body').toEqual({ tag: 'H1', inView: true });
+  });
+
   test('axe: start view with the new footer has no violations (light and dark)', async ({ page }) => {
     for (const scheme of ['light', 'dark']) {
       await page.emulateMedia({ colorScheme: scheme });
@@ -257,7 +329,8 @@ test.describe('Footer', () => {
       const r = await new AxeBuilder({ page }).withTags(TAGS).analyze();
       expect(r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`), `axe ${scheme}`).toEqual([]);
       // negative control: axe really scanned the footer
-      expect((await r.passes.flatMap((p) => p.nodes.map((n) => n.target.join(' ')))).some((t) => t.includes('btn-footer-reset') || t.includes('footer'))).toBe(true);
+      const cc = r.passes.find((p) => p.id === 'color-contrast');
+      expect(cc && cc.nodes.some((n) => n.target.join(' ').includes('btn-footer-reset')), 'color-contrast passed on #btn-footer-reset').toBeTruthy();
     }
   });
 });

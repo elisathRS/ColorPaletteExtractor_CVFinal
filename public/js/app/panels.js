@@ -256,8 +256,9 @@ export function initReset() {
   dlg.addEventListener('cancel', (e) => { if (flags.resetting) e.preventDefault(); });   // Esc does nothing while deleting
   dlg.addEventListener('close', () => {                   // runs after setupDialog's focus restore: never leave focus on body
     if (document.activeElement && document.activeElement !== document.body) return;
-    const h1 = document.querySelector('.view:not([hidden]) h1');
-    (document.getElementById('btn-footer-reset') || h1)?.focus();
+    const footerBtn = document.getElementById('btn-footer-reset');
+    const target = resetCtx.opener === footerBtn && footerBtn?.isConnected ? footerBtn : document.querySelector('.view:not([hidden]) h1');
+    target?.focus();
   });
   $('btn-reset-cancel').addEventListener('click', () => closeDialog(dlg));
   $('btn-reset-export').addEventListener('click', async () => {
@@ -291,11 +292,9 @@ export function initReset() {
   });
 }
 
-/** Fresh, unfiltered count; null (unknown, e.g. in the repair state) gives the generic wording. */
-export async function openReset({ opener, count, onDone } = {}) {
-  let n = count;
-  if (n === undefined) { try { n = await dbCall(() => countPalettes(), TIMEOUTS.dbListMs, 'LIST_TIMEOUT'); } catch { n = null; } }
-  resetCtx = { count: n, mode: 'confirm', onDone: onDone || resetCtx.onDone };
+/** Opens at once, never waiting on the library (it may be blocked or broken). No reset copy uses the count, so it stays null unless passed. */
+export function openReset({ opener, count = null, onDone } = {}) {
+  resetCtx = { count, mode: 'confirm', onDone: onDone || resetCtx.onDone, opener: opener || null };
   resetStepAnnounce = false;
   setResetStep(1);
   openDialog($('dialog-reset'), { opener, focusTarget: '#btn-reset-export' });
