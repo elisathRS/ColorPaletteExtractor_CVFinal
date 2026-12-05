@@ -1,4 +1,4 @@
-// Footer: 3 links (How it works, Resources, Source code) + the red "Reset app data…" button (#btn-footer-reset).
+// Footer: 3 links (How it works, Resources, Source code) + the red "Reset app data" button (#btn-footer-reset; no ellipsis by owner request).
 // Strings and rules: Atlas plan "Footer: Source code link + red Reset app data" (Wren/Sable hand-offs), ux-spec 2.1, 2.2, 3.7, 6.1.
 const { test, expect } = require('@playwright/test');
 const AxeBuilder = require('@axe-core/playwright').default || require('@axe-core/playwright');
@@ -6,7 +6,7 @@ const A = require('./helpers/app.cjs');
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const REPO = 'https://github.com/elisathRS/ColorPaletteExtractor_CVFinal';
-const LABEL = 'Reset app data…';
+const LABEL = 'Reset app data';
 const RESET = '#btn-footer-reset';
 test.setTimeout(150_000);
 
@@ -75,7 +75,7 @@ test.describe('Footer', () => {
     expect(await b.evaluate((e) => e.tagName)).toBe('BUTTON');
     await expect(b).toHaveAttribute('type', 'button');
     expect(await b.textContent()).toBe(LABEL);
-    expect(LABEL.codePointAt(LABEL.length - 1)).toBe(0x2026); // one ellipsis char, not "..."
+    expect(await b.textContent(), 'no trailing ellipsis or dots (owner request)').not.toMatch(/(\u2026|\.)\s*$/);
     expect(await b.evaluate((e) => e.hasAttribute('aria-label')), 'no aria-label').toBe(false);
     expect(await b.evaluate((e) => e.hasAttribute('aria-haspopup')), 'no aria-haspopup').toBe(false);
     const pos = await b.evaluate((e) => {

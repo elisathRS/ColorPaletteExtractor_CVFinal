@@ -63,7 +63,8 @@ the Back button (`#/extract`, `#/library`, `#/palette/<id>`, `#/camera`). No ser
   - The toolbar stays visible in the camera view too (Cancel and Esc are not the only way out).
 - **Footer** (`#footer`): privacy line, then the link row `.footer__links` in this order: **How it works** (`how-it-works.html`) · **Resources** (`resources.html`) ·
   **Source code** (the GitHub repository), then, in its own wrapper `.footer__actions` after the link row. It shares the row with the links when it fits and drops to its own row when the footer wraps. It is never inside `.footer__links` and has no "·". Separation from the nearest link: at least 24 px in a row, at least 16 px when wrapped,
-  the button **Reset app data…** (`#btn-footer-reset`).
+  the button **Reset app data** (`#btn-footer-reset`). By owner request the footer label has no ellipsis; it still opens the two-step confirmation (3.7).
+  The Settings and Repair buttons keep "Reset app data…".
   - Labels are the visible text and the accessible name. No `aria-label` (so the visible label is the name, WCAG 2.5.3). The link is "Source code", not "GitHub" or "Code".
   - **Source code opens in the same tab**: no `target`, `rel="noopener"`. (Decision: it is a normal link, the back button returns to the app, and the library is in
     IndexedDB so nothing is lost. No "opens in a new tab" text needed.)
@@ -125,7 +126,7 @@ the Back button (`#/extract`, `#/library`, `#/palette/<id>`, `#/camera`). No ser
 | `#btn-settings-reset-data` | "Reset app data…" in `#sheet-settings` | Destructive style, never the default focus. Same dialog and flow as `#btn-open-reset` (3.7) |
 | `#sheet-repair` | `<dialog>` Repair | See section 4. Ids: `#repair-engine`, `#btn-restart-engine`, `#repair-library`, `#btn-repair-export`, `#repair-storage`, `#btn-open-reset`, `#repair-details`, `#btn-repair-close` |
 | `#dialog-rename` | `<dialog>` Rename | `#input-rename`, `#btn-rename-save`, `#btn-rename-cancel` |
-| `#btn-footer-reset` | "Reset app data…" in `#footer`, after the link row (third opener of `#dialog-reset`) | `<button type="button">`, link-styled, `--danger` text, no `aria-haspopup`, no `aria-label`. Same dialog and flow as `#btn-open-reset` (3.7) but there is no sheet behind it |
+| `#btn-footer-reset` | "Reset app data" (no ellipsis, owner request) in `#footer`, after the link row (third opener of `#dialog-reset`) | `<button type="button">`, link-styled, `--danger` text, no `aria-haspopup`, no `aria-label`. Same dialog and flow as `#btn-open-reset` (3.7) but there is no sheet behind it |
 | `#dialog-reset` | `<dialog>` Reset app data (two steps; opened from `#btn-settings-reset-data`, `#btn-open-reset` or `#btn-footer-reset`) | `data-step="1\|2"`, `#btn-reset-export`, `#btn-reset-continue`, `#btn-reset-confirm`, `#btn-reset-cancel` |
 | `#page-how` | `how-it-works.html` root (`<main id="page-how">`) | Section 7 (its own ids are in 7.1 and 7.4) |
 | `#page-resources` | `resources.html` root (`<main id="page-resources">`) | Section 8 |
@@ -251,7 +252,7 @@ still finishes the task.
 | id | kind | Trigger | User sees (where) | Copy | Recovery | Timeout → next | Announce |
 |---|---|---|---|---|---|---|---|
 | `repair-open` | idle | `#btn-repair`, or Open Repair in a banner | `#sheet-repair` | See section 4 | – | – | – (dialog title is announced by the browser) |
-| `reset-step-1` | blocked | "Reset app data…" in Settings (`#btn-settings-reset-data`), Repair (`#btn-open-reset`) or the footer (`#btn-footer-reset`) | `#dialog-reset` step 1 (alert style). Default focus: Export first. Closing returns focus to the button that opened it. **From the footer there is no sheet:** Cancel or Esc closes only the dialog and focus returns to `#btn-footer-reset` | T: Reset app data? · B: This deletes all saved palettes and settings from this browser. This can’t be undone. Export first to keep a backup. · Btn: Export first, Continue, Cancel | Export first runs the export, then stays on this step and shows "Library exported. You can continue now." inline in the dialog (3.10; no toast behind the modal). Cancel or Esc closes | – | Export your library first? |
+| `reset-step-1` | blocked | "Reset app data…" in Settings (`#btn-settings-reset-data`) or Repair (`#btn-open-reset`), or "Reset app data" in the footer (`#btn-footer-reset`) | `#dialog-reset` step 1 (alert style). Default focus: Export first. Closing returns focus to the button that opened it. **From the footer there is no sheet:** Cancel or Esc closes only the dialog and focus returns to `#btn-footer-reset` | T: Reset app data? · B: This deletes all saved palettes and settings from this browser. This can’t be undone. Export first to keep a backup. · Btn: Export first, Continue, Cancel | Export first runs the export, then stays on this step and shows "Library exported. You can continue now." inline in the dialog (3.10; no toast behind the modal). Cancel or Esc closes | – | Export your library first? |
 | `reset-step-2` | blocked | Continue | Same dialog, step 2. Default focus: Cancel (the safe choice). The destructive button is last and uses the danger style | T: Delete all app data? · B: This deletes every saved palette, preview and setting from this browser. This can’t be undone. · Btn: Cancel, Delete all app data | Cancel | – | Delete all app data? |
 | `resetting` | waiting | Delete all app data | Dialog shows "Deleting…" and the buttons are disabled | T: Deleting… | – | 10 s → `reset-blocked` | Deleting |
 | `reset-blocked` | error | `onblocked` on delete, or 10 s | Dialog, inline | T: Close other tabs of this app, then try again. · B: If you close them, the app data will be deleted then. · Btn: Try again, Cancel | A blocked delete may still complete when the other tab closes, so the app data can be deleted on its own. Try again re-checks; on completion `reset-done` shows | – | Close other tabs, then try again |
@@ -429,7 +430,7 @@ Everything works without a pointer. Tab order follows reading order; no positive
 ### 6.1a Footer (testable numbers)
 | Check | Requirement |
 |---|---|
-| Names | Links: "How it works", "Resources", "Source code". Button: "Reset app data…" (visible text = accessible name, no `aria-label`) |
+| Names | Links: "How it works", "Resources", "Source code". Button: "Reset app data", no ellipsis by owner request, though it still opens the two-step confirmation (visible text = accessible name, no `aria-label`) |
 | Source code link | `href` is the repository URL, `rel` contains `noopener`, no `target` attribute |
 | Reset button | `type="button"`, no `aria-haspopup`. Enter and Space both open `#dialog-reset` at step 1. Nothing is deleted until step 2 "Delete all app data" |
 | Target size | Each of the four footer controls is at least 44 × 44 CSS px (bounding box), at 320 px viewport width too |
