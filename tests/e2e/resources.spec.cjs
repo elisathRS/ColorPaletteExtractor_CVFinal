@@ -36,7 +36,7 @@ const EXISTING_URLS = [
 const GUIDE = 'https://cvfinal-doc-scanner.netlify.app/guide/';
 
 test('the fixed list holds the 24 pre-redesign URLs plus the repo root (guards the list itself)', () => {
-  // 24 existing links on the page: 7 repo docs + 16 external + the repo root = 24 distinct hrefs besides the guide
+  // no duplicates in the fixed list
   expect(new Set(EXISTING_URLS).size).toBe(EXISTING_URLS.length);
   expect(EXISTING_URLS.length).toBeGreaterThanOrEqual(24);
 });
@@ -63,7 +63,7 @@ for (const path of ['/resources.html', '/resources']) {
       await page.goto(path);
       await expect(page.locator('.page__back')).toBeVisible();
       await expect(page.locator('main.page.page--links')).toHaveCount(1);
-      await expect(page.locator('main')).toContainText("These links open other websites. This app doesn't send them anything.");
+      await expect(page.locator('main')).toContainText("These links open other websites. This app doesn\u2019t send them anything.");
     });
 
     test('every pre-existing URL is still an a[href]', async ({ page }) => {

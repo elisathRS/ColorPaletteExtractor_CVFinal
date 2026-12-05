@@ -464,7 +464,7 @@ third-party requests; these are links only the user clicks. Vera: run a link che
 
 ### 8.1 Page order (top to bottom)
 
-0. **Header (unchanged).** Toolbar, "Back to the app" (`.page__back`, first in the tab order after the skip link), `h1` "Resources", then the lede, word for
+0. **Header (unchanged).** Toolbar, "Back to the app" (`.page__back`, in the page body right after the toolbar), `h1` "Resources", then the lede, word for
    word: "These links open other websites. This app doesn’t send them anything."
 1. **Start here.** Three link cards in `nav.link-cards` with `aria-label="Start here"` (no visible heading; the `aria-label` names the landmark).
 2. **The eight sections**, each a `section.link-group` with an `h2`, in this order: This project · OpenCV.js and k-means · WebAssembly and Web Workers ·
@@ -477,7 +477,7 @@ list to jump by.
 
 - **Label** names the page (not "click here", not a bare URL). Page names such as "Using IndexedDB (MDN)" are allowed in labels because they are the real page
   titles; descriptions follow the copy rules (section 5).
-- **Description** is one line: what you will use the page for. Own words, plain, no "we", no jargon, ends with a period, about 12 words at most. Start with a
+- **Description** is short enough for one line on desktop (wrapping at narrow widths is expected): what you will use the page for. Own words, plain, no "we", no jargon, ends with a period, about 12 words at most. Start with a
   verb or a noun phrase about the user's goal ("Learn how...", "Read how...", "Check how..."). Do not copy the page's own summary.
 - **Same tab, `rel="noopener"`, no `target`.** The internal link (How it works) needs no `rel` but has no `target` either.
 - Link text is inside the link; the description sits next to it in a `span` and is not part of the link, so a screen reader hears the link name first and the
@@ -550,9 +550,9 @@ one above; Vera checks the new path before release.
 - **Screen reader:** one `main`, `nav` landmark named "Start here", each `section` named by its `h2` through `aria-labelledby`, lists with `role="list"` so
   the item count is announced even with list styles removed.
 - **Reflow:** at 320 px wide, cards stack in one column and nothing scrolls sideways; long URLs never show as text, only labels. Targets: cards and list
-  links at least 24 px tall (44 px recommended).
+  links: row 44 px minimum, link text at least 24 px.
 - **Surfaces:** cards and groups are solid surfaces with a hairline ring, no glass on content, so text contrast holds over any background (section 6.5).
-- **Test hooks for Vera:** count of `a[href]` inside `main` is 39; every external link has `rel` containing `noopener` and no `target`; every `section` has an
+- **Test hooks for Vera:** count of `nav.link-cards a, section.link-group a` is 39 (`main` holds 40 with `a.page__back`); every external link has `rel` containing `noopener` and no `target`; every `section` has an
   `aria-labelledby` pointing at an existing `h2` id; all 28 old URLs are still present (`git show HEAD:public/resources.html`).
 
 ## 9. Definition of done for this spec (what Loom and Vera check)
