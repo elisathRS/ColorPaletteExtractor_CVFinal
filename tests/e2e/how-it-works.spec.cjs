@@ -88,8 +88,10 @@ for (const path of ['/how-it-works.html', '/how-it-works']) {
       await expect(journey.locator(':scope > li.journey__step')).toHaveCount(4);
 
       expect(await page.locator('main h2').evaluateAll((els) => els.map((e) => e.id)), 'h2 ids in order').toEqual(H2_IDS);
-      const h3 = await page.locator('main h3').evaluateAll((els) => els.map((e) => e.id).filter(Boolean));
-      expect(h3.filter((i) => H3_IDS.includes(i)), 'h3 ids in order').toEqual(H3_IDS);
+      // Exactly 5 h3 in main, in this order (no unreviewed extra headings, none without an id).
+      await expect(page.locator('main h3')).toHaveCount(5);
+      const h3 = await page.locator('main h3').evaluateAll((els) => els.map((e) => e.id));
+      expect(h3, 'h3 ids in order').toEqual(H3_IDS);
 
       // Callout labelled by its own h3.
       const callout = page.locator('aside.callout#privacy');
@@ -173,6 +175,8 @@ for (const path of ['/how-it-works.html', '/how-it-works']) {
       }));
       expect(links.length).toBeGreaterThan(0);
       const standalone = links.filter((l) => l.standalone);
+      // Exact link counts are a DELIBERATE guard against unreviewed links: adding a link to the page must fail here until
+      // someone checks its target size, wording and destination, then updates these numbers on purpose.
       expect(standalone.length, 'a.page__back + 2 a.link-card').toBe(3);
       expect(standalone.filter((l) => l.h < 44), 'standalone links shorter than 44 px').toEqual([]);
       const rest = links.filter((l) => !l.standalone);
@@ -210,11 +214,24 @@ for (const path of ['/how-it-works.html', '/how-it-works']) {
     test('(7b) 200% text at 1280x800: no horizontal scroll, every link visible (WCAG 1.4.4 Resize text)', async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.goto(path);
+      // NOTE: this scales the root font-size, i.e. only rem-based sizes. It is a PROXY for WCAG 1.4.4, not full proof
+      // (px-sized text, and real browser zoom / text-only zoom, are not covered).
       await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
       const m = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
       expect(m.sw, `scrollWidth ${m.sw} > clientWidth ${m.cw}`).toBeLessThanOrEqual(m.cw);
       const hidden = await page.$$eval('main a[href]', (as) => as.filter((a) => { const r = a.getBoundingClientRect(); const cs = getComputedStyle(a); return r.width < 1 || r.height < 1 || cs.visibility === 'hidden' || cs.display === 'none' || r.right > document.documentElement.clientWidth + 1 || r.left < -1; }).map((a) => a.getAttribute('href')));
       expect(hidden, 'links clipped or hidden at 200% text').toEqual([]);
+    });
+
+    test('(6b) keyboard focus on an inline link shows a visible outline', async ({ page }) => {
+      await page.goto(path);
+      const inline = page.locator('main p a[href]').first();
+      await inline.focus();
+      await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Tab'); // real keyboard focus so :focus-visible matches
+      await expect(inline).toBeFocused();
+      const o = await inline.evaluate((a) => { const cs = getComputedStyle(a); return { style: cs.outlineStyle, w: parseFloat(cs.outlineWidth) }; });
+      expect(o.style, 'outline-style on focused inline link').not.toBe('none');
+      expect(o.w, 'outline width').toBeGreaterThanOrEqual(2);
     });
 
     test('(8) journey tiles: one row at 1280 px, one column at 320 px', async ({ page }) => {
