@@ -11,25 +11,41 @@ export class StorageError extends Error {
     super(message);
     this.name = 'StorageError';
     this.code = code;
-    if (cause) this.cause = cause;
+    // Every failure path carries a raw cause ({name, message}) for the Repair details list. Synthetic when the
+    // platform gave us nothing (e.g. an abort with tx.error === null); `synthetic: true` marks those.
+    this.cause = cause || Object.assign(new Error(message), { name: code, synthetic: true });
   }
 }
 
-/** Map any thrown/DOMException value to a StorageError (idempotent). */
-export function toStorageError(e) {
+/** A DOMException-like {name, message} for failures the platform reported without an error object. */
+const rawCause = (name, message) => Object.assign(new Error(message), { name });
+
+/** Wrap anything thrown (Error, DOMException, string, undefined) into something with .name and .message. */
+function asCause(e) {
+  if (e && typeof e === 'object' && ('name' in e || 'message' in e)) return e;
+  return rawCause('Error', String(e ?? 'unknown error'));
+}
+
+/** Map any thrown/DOMException value to a StorageError (idempotent). `phase: 'open'` widens the "storage unavailable" mapping. */
+export function toStorageError(e, { phase = '' } = {}) {
   if (e instanceof StorageError) return e;
-  const name = e?.name || '';
-  const msg = String(e?.message || '');
-  if (name === 'QuotaExceededError' || e?.code === 22 || /quota/i.test(msg) || /quota/i.test(String(e?.inner?.name || ''))) {
-    return new StorageError('QUOTA', 'Storage is full. Delete old palettes or export your library.', e);
-  }
-  if (name === 'VersionError') return new StorageError('VERSION', 'This copy of the app is older than the saved library. Reload to get the latest version.', e);
-  if (name === 'SecurityError' || (name === 'InvalidStateError' && /open|private|disabled/i.test(msg))) {
-    return new StorageError('UNAVAILABLE', 'Storage is not available in this browser mode (private browsing or blocked).', e);
-  }
   if (!e) return new StorageError('ABORT', 'The save was cancelled before it finished.');
-  if (name === 'AbortError') return new StorageError('ABORT', 'The operation was cancelled before it finished.', e);
-  return new StorageError('UNKNOWN', msg || 'Storage error', e);
+  const cause = asCause(e);
+  const name = cause.name || '';
+  const msg = String(cause.message || '');
+  if (name === 'QuotaExceededError' || e?.code === 22 || /quota/i.test(msg) || /quota/i.test(String(e?.inner?.name || ''))) {
+    return new StorageError('QUOTA', 'Storage is full. Delete old palettes or export your library.', cause);
+  }
+  if (name === 'VersionError') return new StorageError('VERSION', 'This copy of the app is older than the saved library. Reload to get the latest version.', cause);
+  // Storage disabled or unreachable: Safari "Block all cookies"/Lockdown (SecurityError), WebKit's lost IDB server
+  // (UnknownError "Connection to Indexed Database server lost"), Firefox private mode (InvalidStateError "mutation").
+  if (name === 'SecurityError' || name === 'NotAllowedError' || name === 'NotSupportedError'
+    || (name === 'InvalidStateError' && (phase === 'open' || /open|private|disabled|mutation|not allow/i.test(msg)))
+    || (name === 'UnknownError' && (phase === 'open' || /indexed ?database|connection|server|lost|backing store/i.test(msg)))) {
+    return new StorageError('UNAVAILABLE', 'Storage is not available in this browser mode (private browsing or blocked).', cause);
+  }
+  if (name === 'AbortError') return new StorageError('ABORT', 'The operation was cancelled before it finished.', cause);
+  return new StorageError('UNKNOWN', msg || 'Storage error', cause);
 }
 
 // ---- events: 'blocked' | 'versionchange' | 'closed' | 'error' | 'deleted' ----------------------------------------
@@ -67,28 +83,42 @@ let stale = false;      // closed because another tab upgraded/deleted: page mus
  * Rejects: UNAVAILABLE, VERSION, BLOCKED / OPEN_TIMEOUT (after timeoutMs), UNKNOWN. Emits 'blocked' immediately.
  * `version` / `name` overrides exist for tests only.
  */
-export function openDB({ name = DB_NAME, version = DB_VERSION, timeoutMs = OPEN_TIMEOUT_MS } = {}) {
+export function openDB({ name = DB_NAME, version = DB_VERSION, timeoutMs = OPEN_TIMEOUT_MS, softMs = 0, quiet = false } = {}) {
   return new Promise((resolve, reject) => {
-    if (typeof indexedDB === 'undefined' || !indexedDB) {
-      const err = new StorageError('UNAVAILABLE', 'IndexedDB is not available in this browser.');
-      emit('error', { error: err });
-      return reject(err);
-    }
-    let settled = false, blocked = false, req;
-    const fail = (err) => { if (settled) return; settled = true; clearTimeout(timer); emit('error', { error: err }); reject(err); };
-    const timer = setTimeout(() => {
+    let idb;
+    try { idb = typeof indexedDB === 'undefined' ? null : indexedDB; } catch (e) { idb = null; }   // touching `indexedDB` can itself throw SecurityError
+    let settled = false, blocked = false, req, timer = 0, soft = 0;
+    const fail = (err) => { if (settled) return; settled = true; clearTimeout(timer); clearTimeout(soft); if (!quiet) emit('error', { error: err }); reject(err); };
+    if (!idb) return fail(new StorageError('UNAVAILABLE', 'IndexedDB is not available in this browser.', rawCause('NotSupportedError', 'indexedDB is undefined or blocked')));
+    timer = setTimeout(() => {
       fail(blocked
-        ? new StorageError('BLOCKED', 'Close other tabs of this app to finish updating.')
-        : new StorageError('OPEN_TIMEOUT', 'The library did not open in time.'));
+        ? new StorageError('BLOCKED', 'Close other tabs of this app to finish updating.', rawCause('BlockedError', 'indexedDB.open was blocked by another connection'))
+        : new StorageError('OPEN_TIMEOUT', 'The library did not open in time.', rawCause('TimeoutError', `indexedDB.open fired no event in ${timeoutMs} ms`)));
     }, timeoutMs);
-    try { req = indexedDB.open(name, version); } catch (e) { return fail(toStorageError(e)); }
+    // Soft timeout: a first open that never answers (seen in WebKit) is abandoned early so getDB() can try once more.
+    soft = softMs > 0 ? setTimeout(() => {
+      if (blocked) return;
+      const err = new StorageError('OPEN_TIMEOUT', 'The library did not open in time.', rawCause('TimeoutError', `indexedDB.open fired no event in ${softMs} ms`));
+      err.soft = true; fail(err);
+    }, softMs) : 0;
+    try { req = idb.open(name, version); } catch (e) { return fail(toStorageError(e, { phase: 'open' })); }
     req.onupgradeneeded = (e) => upgrade(req.result, req.transaction, e.oldVersion);
     req.onblocked = () => { blocked = true; emit('blocked'); };
-    req.onerror = (e) => { e.preventDefault?.(); fail(toStorageError(req.error)); };
+    req.onerror = (e) => {
+      e?.preventDefault?.();
+      let err = null; try { err = req.error || e?.target?.error || null; } catch { /* ignore */ }
+      fail(toStorageError(err || rawCause('UnknownError', 'indexedDB.open failed without an error object'), { phase: 'open' }));
+    };
     req.onsuccess = () => {
       const db = req.result;
       if (settled) { db.close(); return; }                         // we already gave up: do not leak a connection
-      settled = true; clearTimeout(timer);
+      const missing = REQUIRED_STORES.filter((s) => !db.objectStoreNames.contains(s));
+      if (missing.length && version === DB_VERSION && name === DB_NAME) {   // v1 file without our stores (older/partial copy): say so, offer Repair -> Reset
+        db.close();
+        return fail(new StorageError('UNKNOWN', `The saved library is incomplete (missing: ${missing.join(', ')}). Reset the library in Repair.`,
+          rawCause('NotFoundError', `object stores missing: ${missing.join(', ')}`)));
+      }
+      settled = true; clearTimeout(timer); clearTimeout(soft);
       db.onversionchange = (ev) => {
         db.close();
         if (current === db) { current = null; dbPromise = null; stale = true; }
@@ -103,11 +133,27 @@ export function openDB({ name = DB_NAME, version = DB_VERSION, timeoutMs = OPEN_
   });
 }
 
+const REQUIRED_STORES = ['palettes', 'thumbnails', 'settings', 'history'];
+const FIRST_TRY_MS = 4000;      // a first open that is silent this long is abandoned once (total budget stays OPEN_TIMEOUT_MS)
+const RETRY_DELAY_MS = 250;
+
+/** One fresh attempt, then (only for a silent hang or WebKit's "connection lost") one more with the remaining budget. */
+async function openWithRetry() {
+  const t0 = Date.now();
+  try { return await openDB({ softMs: FIRST_TRY_MS, quiet: true }); }
+  catch (err) {
+    const retry = err.soft || (err.code === 'UNAVAILABLE' && err.cause?.name === 'UnknownError');
+    if (!retry) { emit('error', { error: err }); throw err; }
+  }
+  await new Promise((r) => setTimeout(r, RETRY_DELAY_MS));
+  return openDB({ timeoutMs: Math.max(1500, OPEN_TIMEOUT_MS - (Date.now() - t0)) });
+}
+
 /** The one shared connection. Rejects with code VERSION if this tab was closed by another tab's upgrade. */
 export function getDB() {
   if (stale) return Promise.reject(new StorageError('VERSION', 'The app was updated in another tab. Reload to keep working.'));
   if (!dbPromise) {
-    dbPromise = openDB().then((db) => { current = db; return db; }, (err) => { dbPromise = null; throw err; });
+    dbPromise = openWithRetry().then((db) => { current = db; return db; }, (err) => { dbPromise = null; throw err; });
   }
   return dbPromise;
 }
@@ -130,12 +176,11 @@ export function closeDB() {
 export function deleteDatabase({ name = DB_NAME, timeoutMs = OPEN_TIMEOUT_MS } = {}) {
   closeDB();
   return new Promise((resolve, reject) => {
-    if (typeof indexedDB === 'undefined') return reject(new StorageError('UNAVAILABLE', 'IndexedDB is not available.'));
-    let blocked = false, timedOut = false;
-    const req = indexedDB.deleteDatabase(name);
+    let blocked = false, timedOut = false, req;
+    try { req = indexedDB.deleteDatabase(name); } catch (e) { return reject(toStorageError(e, { phase: 'open' })); }   // also covers `indexedDB` undefined (ReferenceError)
     const timer = setTimeout(() => {
       timedOut = true;
-      const err = new StorageError('BLOCKED', 'Close other tabs of this app. The reset is still queued and will erase the library when they close.');
+      const err = new StorageError('BLOCKED', 'Close other tabs of this app. The reset is still queued and will erase the library when they close.', rawCause('BlockedError', 'indexedDB.deleteDatabase was blocked'));
       err.pending = true;
       reject(err);
     }, timeoutMs);
@@ -144,7 +189,7 @@ export function deleteDatabase({ name = DB_NAME, timeoutMs = OPEN_TIMEOUT_MS } =
       clearTimeout(timer); stale = false;
       if (timedOut) emit('deleted', { late: true }); else { resolve({ blockedFirst: blocked }); emit('deleted', { late: false }); }
     };
-    req.onerror = () => { clearTimeout(timer); if (!timedOut) reject(toStorageError(req.error)); };
+    req.onerror = () => { clearTimeout(timer); if (!timedOut) reject(toStorageError(req.error || rawCause('UnknownError', 'deleteDatabase failed without an error object'))); };
   });
 }
 
@@ -155,14 +200,18 @@ export function deleteDatabase({ name = DB_NAME, timeoutMs = OPEN_TIMEOUT_MS } =
  */
 export async function runTx(storeNames, mode, work) {
   const db = await getDB();
+  const op = `${[].concat(storeNames).join('+')}:${mode}`;
+  const tag = (err) => { if (err && !err.op) err.op = op; return err; };   // which transaction failed, for Repair details
   return new Promise((resolve, reject) => {
     let tx;
-    try { tx = db.transaction(storeNames, mode, mode === 'readwrite' ? { durability: 'strict' } : undefined); }
-    catch (e) { return reject(toStorageError(e)); }
+    try {
+      try { tx = mode === 'readwrite' ? db.transaction(storeNames, mode, { durability: 'strict' }) : db.transaction(storeNames, mode); }
+      catch (e) { if (e?.name === 'TypeError') tx = db.transaction(storeNames, mode); else throw e; }   // engines that reject the options bag
+    } catch (e) { return reject(tag(toStorageError(e))); }
     const out = { value: undefined };
     let failure = null;
     tx.oncomplete = () => resolve(out.value);
-    tx.onabort = () => reject(failure || toStorageError(tx.error));
+    tx.onabort = () => reject(tag(failure || toStorageError(tx.error)));
     tx.onerror = () => {};                                         // the abort handler is the single rejection path
     try { work(tx, out); }
     catch (e) { failure = toStorageError(e); try { tx.abort(); } catch { /* already finished */ } }

@@ -250,6 +250,24 @@ Tested in Chromium (Playwright): reload persistence, one readwrite tx per save, 
 thumbnail rejects `StorageError{code:'QUOTA'}` (cause `QuotaExceededError`); the palette count stays 0 (nothing half-saved); after removing the override
 the same save succeeds. Test: `tests/e2e/storage.spec.cjs`. (Earlier note: a 1-byte override did not stop a 3 MB save; use a realistic 1 MiB limit and an incompressible Blob.)
 
+### 7.1 Safari / WebKit hardening (schema v1 and the error codes are unchanged)
+Safari could not be run here (no WebKit installed), so the items below are **inferred from documented WebKit behavior and covered by Chromium
+tests that simulate the failure**, not verified in Safari. Bug report: banner "The library can't open" (status `failed`) in a normal macOS Safari window, Try again does not help.
+- **Every `StorageError` has `.cause` with `.name` and `.message`** (the raw DOMException/Error). When the platform gives no error object
+  (`req.error === null`, `tx.error === null`, timeouts, `indexedDB` undefined) the cause is a synthetic `Error` (`name` = `TimeoutError`, `NotSupportedError`,
+  `UnknownError`, ... or the code; `cause.synthetic === true` for the fallback). Transaction failures also carry `err.op` (e.g. `settings:readonly`).
+- **Hung first open:** `getDB()` abandons a silent `indexedDB.open` after 4 s (only if not `blocked`) and opens once more with the rest of the 10 s budget.
+  WebKit's "connection to the IDB server lost" (`UnknownError`) is retried the same way. A late success of the abandoned request closes its own connection.
+  A request that stays queued in the browser also blocks the retry (the page then needs a reload); that case ends as `OPEN_TIMEOUT`.
+- **Storage disabled** (`SecurityError`, `NotAllowedError`, `NotSupportedError`, `InvalidStateError` / `UnknownError` while opening) maps to `UNAVAILABLE`.
+  Touching `indexedDB` is wrapped in `try`, so a throwing getter cannot escape as an uncaught error.
+- **Incomplete v1 file:** if the open succeeds but a required store is missing, the open rejects (`UNKNOWN`, cause `NotFoundError`, "missing: ...") instead of failing later on every read. Fix: Repair -> Reset library.
+- `getSettings()` returns the defaults if the settings read fails or takes longer than 6 s; only `VERSION` still rejects.
+- `db.transaction(..., {durability:'strict'})` falls back to the two-argument form if an engine throws `TypeError` on the options bag.
+- `palettes-repo.js` no longer needs `crypto.randomUUID()` (Safari 15.4+): it falls back to `getRandomValues`.
+- `probeStorage()` (`quota.js`) writes and reads a Blob in a throwaway database and reports each step (`indexedDB`, `open`, `write`, `blobRead`, `estimate`, `persist`) for the Repair details.
+- Tests: `tests/e2e/storage-safari-fallbacks.spec.cjs`.
+
 ## Sources
 
 - MDN: *IndexedDB API*, *Using IndexedDB*, *IndexedDB key characteristics and basic terminology*,
