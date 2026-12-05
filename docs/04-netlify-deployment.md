@@ -161,6 +161,56 @@ inherit our page CSP, so each one needs an allowance.
   which prints the hash.) Then update `script-src` on all six page rules (`/`, `/index.html`, `/how-it-works`, `/how-it-works.html`, `/resources`,
   `/resources.html`) and rerun §5. Never swap the script hash for `'unsafe-inline'`.
 
+### 3.2 Badge and Safari ITP (investigation, 2026-12-05)
+
+Question: does the Netlify badge cause "The library can't open" in Safari with "Prevent cross-site tracking" on?
+
+**What the live site injects (verified, fetched 2026-12-05).** The page has one tag before `</body>`:
+`<script async src="/.netlify/scripts/hud?variant=public" data-nf-variant="public" data-account-tier="free" …>`.
+The HUD script (`/.netlify/scripts/hud?variant=public`, 36,372 bytes, `application/javascript`, `cache-control: public,max-age=60`) mounts one
+`<iframe id="nl-badge-frame" title="Powered by Netlify">` on `<body>`, 216×92 px, with `srcdoc` and **no `sandbox` attribute**. The srcdoc holds an
+inline `<style>` and `<script>`, plus links to `app.netlify.com` and a "Build this site" form (`action=https://app.netlify.com/start`).
+
+**Side-effect check (verified in headless Chromium against https://colorpaleextractor.netlify.app, and by reading hud.js):**
+- **Storage:** the script writes `localStorage` only in `writeState()`, i.e. when a visitor hides the badge. On the free tier the hide is off
+  (`HIDEABLE = variant !== "public" || data-account-tier !== "free"`), so nothing is written. After load: localStorage empty, `document.cookie` empty.
+  It also reads `nl-hud:public:v1` on start (no write).
+- **Origin and document.domain:** the srcdoc frame is same-origin with the page (`frame.contentWindow.origin` = our origin, `document.domain`
+  unchanged). It is first-party, not a third-party frame.
+- **Network:** no `fetch`, XHR or beacon in hud.js. The frame has no `src`, `img`, `link` or `iframe` subresources. The only requests from the page
+  were to our own origin. The public variant's two external URLs (`app.netlify.com/drop` link and `app.netlify.com/start` form) are navigations, made only on click.
+- **Messaging:** `postMessage` between the page and the frame only (`nlHud` messages, `'*'` target for frame→parent). No data leaves the device.
+- **Console:** 0 errors and 0 warnings in the probe, with the current page CSP.
+- **IndexedDB** opened successfully in the same Chromium probe.
+
+**Verdict: the badge is an unlikely cause of the Safari IndexedDB failure.** It writes no storage, sets no cookies, changes no `document.domain`, and loads
+no third-party resources. Its frame is first-party under ITP. *Verified:* the Chromium facts above. *Unverified:* WebKit behaviour, because WebKit is not
+installed here. The owner or Vera should confirm in Safari by checking the failure with the badge hidden or removed (see the follow-up below). The cause
+is more likely in the storage code (Ledger's investigation).
+
+**Can the badge be disabled? (checked; no switch found)**
+- **Hide button:** not available on the free tier (`data-account-tier="free"` → `HIDEABLE = false`).
+- **`_headers` or `netlify.toml`:** no badge option in the docs checked (*Custom headers* `/routing/headers.md`, *File-based configuration*
+  `/build/configure-builds/file-based-configuration.md`). *Unverified* in general, because I didn't search every Netlify page.
+- **Plan:** the script's own comment says the badge "is part of the plan" on free. A paid plan probably removes it. *Unverified:* the billing docs
+  checked (`/manage/accounts-and-billing/billing/overview.md`) don't say so. **Owner steps (exact menu names not verified):** sign in at app.netlify.com,
+  open the team's billing or plan settings for the site, and look for a plan or badge setting. Do **not** change the plan without the owner's decision.
+- **CSP:** cannot block it without breaking the app. The script is same-origin, so blocking it needs `script-src` to drop `'self'`.
+- **Own file at `/.netlify/scripts/hud`:** not recommended. It is a reserved path and the proxy behaviour is untested.
+
+**Follow-up changes (do NOT do now: the badge is still injected, and removing the allowances would break its styling):**
+1. `public/_headers`: on all six page rules (`/`, `/index.html`, `/how-it-works`, `/how-it-works.html`, `/resources`, `/resources.html`):
+   `script-src 'self' 'sha256-BkKP2XO6WOEc3kXOiLr2ZoY83hamalKjPY9xBcbXVuw='` → `script-src 'self'`, and
+   `style-src 'self' 'unsafe-inline'` → `style-src 'self'`. Also remove the badge comments (lines 22–26).
+2. `tests/e2e/headers.spec.cjs` (lines ~35–43) asserts `'unsafe-inline'` in `style-src`. Change it to assert strict policy. Owner: Vera.
+3. `README.md:169` and this §3.1 describe the badge allowances. Update them. §5's badge check (`grep -c 'hud?variant=public'`) should then return 0.
+4. Verify live after the change: no `#nl-badge-frame` in the DOM, 0 console errors, `cv-ready` still arrives, and the Safari check.
+5. Keep the §5 badge check. If Netlify re-injects the badge (for example after a plan change), the allowances come back, and a missing one breaks the page silently.
+
+*Sources:* Netlify docs `https://docs.netlify.com/routing/headers.md`,
+`https://docs.netlify.com/build/configure-builds/file-based-configuration.md`,
+`https://docs.netlify.com/manage/accounts-and-billing/billing/overview.md` (fetched 2026-12-05, no badge option found).
+
 ## 4. Things to avoid
 
 - **No SPA catch-all rewrite** (`/* /index.html 200`). This app has a single page and needs none. With a
