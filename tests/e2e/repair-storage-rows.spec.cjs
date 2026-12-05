@@ -43,6 +43,8 @@ test.describe('Repair details: storage and open-trace rows', () => {
     await expect(row(page, 'Persistent')).toHaveText(/^(yes|no)$/);
     await expect(row(page, 'Open trace')).toContainText('open#1 start');
     await expect(row(page, 'Open trace')).toContainText('open#1 success');
+    // the engine becoming ready re-renders the list (store.watch); let it settle so copy and list are compared on the same render
+    await expect(row(page, 'Engine memory')).toHaveText(/^\d+ bytes$/, { timeout: 60_000 });
 
     const text = await copied(page);
     expect(text).toMatch(/^Storage estimate: \d+(\.\d)? (KB|MB|GB) of \d+(\.\d)? (KB|MB|GB)$/m);

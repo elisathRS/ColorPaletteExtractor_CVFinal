@@ -5,7 +5,7 @@ import { store } from './state.js';
 import { go, registerRoute, currentHash } from './nav.js';
 import { client, restartEngine } from './engine.js';
 import { TIMEOUTS, LIMITS, DEFAULT_SETTINGS, OPENCV_VERSION, extractTimeoutFor, clampK } from './config.js';
-import { withTimeout } from './async.js';
+import { withTimeout, sleep } from './async.js';
 import { dbCall, dbErrorState, flags } from './db-guard.js';
 import * as library from './library.js';
 import * as panels from './panels.js';
@@ -366,10 +366,18 @@ async function capture() {
 // =================================================================== db
 let libErrorShown = false;
 let bannerSeen = { engine: '', db: '' };      // last banner state announced, so each change is announced once
-async function initDb() {
+// getDB() rejects with ABORT ("closed while it was opening") when a reset/restart closed the library mid-open. That is not a failure:
+// wait for the reset to finish (bounded), then open once more. Transaction ABORTs never come from the getDB() await, so they are untouched.
+const isOpenAbort = (e) => e?.code === 'ABORT' && !e.cause && /while it was opening/i.test(e.message || '');
+async function initDb(retried = false) {
   store.set({ db: { status: 'opening' } });
   try {
-    await withTimeout(getDB(), TIMEOUTS.dbOpenMs + 2000, 'DB_OPEN_TIMEOUT');
+    try { await withTimeout(getDB(), TIMEOUTS.dbOpenMs + 2000, 'DB_OPEN_TIMEOUT'); }
+    catch (e) {
+      if (!isOpenAbort(e) || retried) throw e;
+      for (let t = 0; flags.resetting && t < TIMEOUTS.resetMs + 2000; t += 100) await sleep(100);
+      return initDb(true);
+    }
     const saved = await dbCall(() => getSettings(), TIMEOUTS.dbOpenMs, 'DB_OPEN_TIMEOUT');
     store.set({ db: { status: 'ready' }, settings: sanitizeSettings(saved) });
     if (store.get().view === 'library' || store.get().library.status !== 'ready') library.loadLibrary();
