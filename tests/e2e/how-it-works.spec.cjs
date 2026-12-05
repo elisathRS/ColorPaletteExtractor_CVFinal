@@ -4,20 +4,22 @@ const { test, expect } = require('@playwright/test');
 
 const norm = (s) => String(s).replace(/\s+/g, ' ').trim();
 const H2_IDS = ['opencv', 'wasm', 'indexeddb', 'recover', 'where', 'a11y', 'credits'];
-const H3_IDS = ['lab', 'worker', 'memory', 'updates'];
+const H3_IDS = ['lab', 'worker', 'memory', 'privacy-title', 'updates'];
 const OLD_IDS = ['page-how', 'opencv', 'kmeans', 'lab', 'wasm', 'worker', 'memory', 'indexeddb', 'privacy', 'updates', 'recover', 'where', 'a11y', 'credits'];
 
-/** Recovery text on the page: intro, the 7 step-list items, outro (whitespace-normalized). */
+/** Recovery text on the page (ux-spec 7.1 row 6): h2#recover is a direct child of main, so walk its following siblings:
+ *  intro = next p, steps = following ol.step-list, outro = ol.nextElementSibling (whitespace-normalized). */
 async function pageRecovery(page) {
   return page.evaluate(() => {
     const n = (s) => s.replace(/\s+/g, ' ').trim();
-    const sec = document.getElementById('recover');
-    const ol = sec && sec.querySelector('ol.step-list');
-    const ps = sec ? [...sec.querySelectorAll(':scope > p')] : [];
+    const h = document.getElementById('recover');
+    const intro = h && h.nextElementSibling && h.nextElementSibling.tagName === 'P' ? h.nextElementSibling : null;
+    const ol = intro && intro.nextElementSibling && intro.nextElementSibling.matches('ol.step-list') ? intro.nextElementSibling : null;
+    const outro = ol && ol.nextElementSibling && ol.nextElementSibling.tagName === 'P' ? ol.nextElementSibling : null;
     return {
-      intro: ps[0] ? n(ps[0].textContent) : null,
+      intro: intro ? n(intro.textContent) : null,
       steps: ol ? [...ol.querySelectorAll(':scope > li')].map((li) => n(li.textContent)) : [],
-      outro: ol && ol.nextElementSibling && ol.nextElementSibling.tagName === 'P' ? n(ol.nextElementSibling.textContent) : null,
+      outro: outro ? n(outro.textContent) : null,
     };
   });
 }
@@ -133,7 +135,7 @@ for (const path of ['/how-it-works.html', '/how-it-works']) {
     test('(4b) negative control: one mutated string makes the parity check fail', async ({ page, context }) => {
       await page.route(`**${path}`, async (route) => {
         const res = await route.fetch();
-        const body = (await res.text()).replace('Reset app data', 'Reset the library');
+        const body = (await res.text()).replace('<strong>Reset app data</strong>', '<strong>Reset the library</strong>');
         await route.fulfill({ response: res, body });
       });
       await page.goto(path);
@@ -159,11 +161,43 @@ for (const path of ['/how-it-works.html', '/how-it-works']) {
       await expect(page.locator('main .glass')).toHaveCount(0);
     });
 
-    test('(6) every link in main is >= 44 px tall', async ({ page }) => {
+    test('(6) targets: standalone links >= 44 px tall; inline links sit in a sentence (WCAG 2.5.8 inline exception)', async ({ page }) => {
       await page.goto(path);
-      const links = await page.$$eval('main a[href]', (as) => as.map((a) => ({ href: a.getAttribute('href'), h: a.getBoundingClientRect().height })));
+      const links = await page.$$eval('main a[href]', (as) => as.map((a) => {
+        const p = a.closest('p');
+        const around = p ? p.textContent.replace(a.textContent, '').replace(/\s+/g, ' ').trim().length : 0;
+        return {
+          href: a.getAttribute('href'), h: a.getBoundingClientRect().height,
+          standalone: a.matches('a.link-card, a.page__back'), inlineInP: !!p && around > 0,
+        };
+      }));
       expect(links.length).toBeGreaterThan(0);
-      expect(links.filter((l) => l.h < 44), 'links shorter than 44 px').toEqual([]);
+      const standalone = links.filter((l) => l.standalone);
+      expect(standalone.length, 'a.page__back + 2 a.link-card').toBe(3);
+      expect(standalone.filter((l) => l.h < 44), 'standalone links shorter than 44 px').toEqual([]);
+      const rest = links.filter((l) => !l.standalone);
+      expect(rest.length, 'inline links: Open the app, Resources page').toBe(2);
+      expect(rest.filter((l) => !l.inlineInP), 'non-standalone links must be inside a p with text around them').toEqual([]);
+      // Inline links are 20 px line boxes; WCAG 2.5.8 exempts targets inside a sentence, so no height floor is asserted for them.
+    });
+
+    test('(5b) copy facts (ux-spec 7.4), no "we"/"our", OpenCV step list shape', async ({ page }) => {
+      await page.goto(path);
+      const text = norm(await page.locator('main').innerText());
+      for (const f of ['200 pixels', 'about 11 MB', '30 seconds', 'about 20 seconds', 'Reset app data']) expect(text, `fact "${f}"`).toContain(f);
+      expect(text.match(/\b(we|our)\b/gi) || [], 'first-person words in main text').toEqual([]);
+      const lists = await page.evaluate(() => {
+        const ol = document.querySelector('main ol.step-list');
+        const h = (id) => document.getElementById(id);
+        return {
+          n: ol.querySelectorAll(':scope > li').length,
+          secondId: ol.querySelectorAll(':scope > li')[1].id,
+          between: !!(h('opencv').compareDocumentPosition(ol) & Node.DOCUMENT_POSITION_FOLLOWING) && !!(h('wasm').compareDocumentPosition(ol) & Node.DOCUMENT_POSITION_PRECEDING),
+        };
+      });
+      expect(lists.n, 'first ol.step-list li count').toBe(4);
+      expect(lists.secondId, 'second li id').toBe('kmeans');
+      expect(lists.between, 'first step list lies between #opencv and #wasm').toBe(true);
     });
 
     test('(7a) no horizontal scroll at 320 px wide (WCAG 1.4.10 Reflow)', async ({ page }) => {
