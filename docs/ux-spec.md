@@ -118,7 +118,7 @@ the Back button (`#/extract`, `#/library`, `#/palette/<id>`, `#/camera`). No ser
 | `#sheet-repair` | `<dialog>` Repair | See section 4. Ids: `#repair-engine`, `#btn-restart-engine`, `#repair-library`, `#btn-repair-export`, `#repair-storage`, `#btn-open-reset`, `#repair-details`, `#btn-repair-close` |
 | `#dialog-rename` | `<dialog>` Rename | `#input-rename`, `#btn-rename-save`, `#btn-rename-cancel` |
 | `#dialog-reset` | `<dialog>` Reset app data (two steps; opened from `#btn-settings-reset-data` or `#btn-open-reset`) | `data-step="1\|2"`, `#btn-reset-export`, `#btn-reset-continue`, `#btn-reset-confirm`, `#btn-reset-cancel` |
-| `#page-how` | `how-it-works.html` root (`<main id="page-how">`) | Section 7 |
+| `#page-how` | `how-it-works.html` root (`<main id="page-how">`) | Section 7 (its own ids are in 7.1 and 7.4) |
 | `#page-resources` | `resources.html` root (`<main id="page-resources">`) | Section 8 |
 
 ### 2.3 Swatch (one component on the result, the library tile and the saved view)
@@ -432,30 +432,154 @@ with an "Announce" value; check focus after each step above; check 320 px reflow
 
 ## 7. Page outline: "How it works" (`how-it-works.html`, `#page-how`)
 
-Plain words first. Technical names appear in parentheses after the plain explanation. Same toolbar look as the app; a "Back to the app" link first. Headings are
-`h2`; a table of contents with in-page links at the top.
+The page tells the story of one photo: first as a four-tile overview, then one section per technology (OpenCV.js, WebAssembly, IndexedDB), then recovery,
+hosting, accessibility and credits. Plain words first; each technical name is explained the first time it appears (section 5 allows these words on this
+page). Same toolbar as the app. Loom pastes the copy below exactly as written (curly quotes and apostrophes included). If this section and the plan draft
+differ, this section wins.
 
-1. **What this app does.** "You give it a photo. It finds the main colors and shows each one with its HEX code, its RGB numbers and how much of the photo
-   it covers."
-2. **Your photos never leave your device.** All the work happens in your browser. There is no server to send a photo to, no account, and nothing is
-   tracked. The camera takes one photo only when you tap Use camera, then turns off. Your library lives only in this browser on this device.
-3. **How colors are found (k-means).** Imagine sorting every pixel into piles of similar color, then picking one color to stand for each pile. K-means
-   does that sorting. You choose how many piles (the "number of colors"). Results can differ a little each run because the first guess is random; "Accuracy"
-   makes it try several times and keep the best. The photo is shrunk first (default 200 px on the long side) so it is fast.
-4. **Why "Natural" color matching (Lab).** Plain RGB distance does not match how people see color. Lab is a color space where distance is closer to what
-   people see, so palettes look more natural. (Optional one-sentence note: "Simple" uses RGB.)
-5. **OpenCV.js and WebAssembly.** OpenCV is a well-known computer vision library. OpenCV.js 4.13.0 is that library compiled to WebAssembly, a compact
-   program format browsers run at near-native speed. That is how a web page can do this work without a server. The first start downloads about 11 MB; after
-   that, the browser keeps it.
-6. **Web Worker.** The color work runs in a separate background thread (a Web Worker), so the page stays smooth while it works. If it takes more than 20
-   seconds, the app stops it and tells you.
-7. **IndexedDB: your library.** Saved palettes are stored in the browser's own database (IndexedDB), only on this device. They stay after a refresh or
-   restart. They are removed if you clear site data or use a private window. Export makes a backup file; Import brings it back.
-8. **When something goes wrong.** The "How to recover" text from 4.1, and a link to the Repair sheet (`#btn-repair` equivalent: "Open the app and choose Repair").
-9. **Accessibility.** Short statement: keyboard operable, works with screen readers, respects reduced motion and contrast settings.
-10. **Credits.** Link to Resources.
+### 7.1 Page order (top to bottom)
 
-Reading level: short sentences, no unexplained term. Each technical word is defined the first time it appears.
+| # | Element | Markup | Id |
+|---|---|---|---|
+| 0 | Skip link, toolbar (`aria-current="page"` on How it works), back link, title, subtitle | unchanged shell, then `a.page__back`, `h1`, `p.page__lede` | `#page-how` on `main` |
+| 1 | Lead paragraph | `p.page__intro` | – |
+| 2 | Journey diagram, 4 tiles | `ol.journey[role=list][aria-label]` | – |
+| 3 | OpenCV.js section, with its Lab sub-section | `h2`, 2 `p`, `ol.step-list` (4 `li`), 1 `p` note, `h3`, 1 `p` | `#opencv`, `#kmeans` (on step 2 `li`), `#lab` |
+| 4 | WebAssembly section, with 2 sub-sections | `h2`, 2 `p`, `h3` + `p`, `h3` + `p` | `#wasm`, `#worker`, `#memory` |
+| 5 | IndexedDB section: what is saved, "What this means for you" callout, updates | `h2`, 2 `p`, `aside.callout`, `h3` + 2 `p` | `#indexeddb`, `#privacy` (on the `aside`), `#privacy-title` (its `h3`), `#updates` |
+| 6 | When something goes wrong | `h2`, bold intro `p`, `ol.step-list` (7 `li`), outro `p`, link `p` | `#recover` |
+| 7 | Where it runs | `h2`, 1 `p` | `#where` |
+| 8 | Accessibility | `h2`, 1 `p` | `#a11y` |
+| 9 | Credits | `h2`, 1 `p` | `#credits` |
+| 10 | Closing cards | `nav.link-cards[aria-label="Where to next"]`, 2 `a.link-card` | – |
+
+No table of contents. The journey diagram is the overview, and the seven `h2` headings give screen reader users a heading list to jump by. The old `#what`
+section is merged into the lead paragraph, so `#what` no longer exists. `#privacy-title` is new (the callout needs a heading id for `aria-labelledby`).
+
+### 7.2 Exact copy
+
+**0. Header**
+- `h1`: How it works
+- Back link: Back to the app
+- `p.page__lede`: Follow one photo from the first tap to a saved palette.
+
+**1. Lead paragraph** (`p.page__intro`)
+> Choose a photo or take one with your camera, and the app shows its main colors. Each color comes with a HEX code, its RGB numbers and the share of the photo it covers. Save the palette and it waits in a library on this device. Your photo is never sent anywhere: there is no upload and no account. The four parts below do the work.
+
+**2. Journey diagram** (`ol.journey`, `aria-label="The journey of one photo"`). Each `li.journey__step` holds `span.journey__title` then `span.journey__text`. CSS
+adds the number ("1. ") before the title, so the copy has no digits.
+
+| Title (≤ 3 words) | Text (≤ 12 words) |
+|---|---|
+| Your photo | From a file or the camera, shrunk to 200 pixels. |
+| OpenCV.js | Sorts the pixels into piles of similar color. |
+| WebAssembly | Runs the sorting at high speed without freezing the page. |
+| IndexedDB | Stores each saved palette in this browser, on this device. |
+
+**3. OpenCV.js** (`h2#opencv`): OpenCV.js: the color finder
+
+- `p`: OpenCV is a well-known open-source library for computer vision, the field of getting computers to understand images. OpenCV.js 4.13.0 is that same library prepared to run inside a web page.
+- `p`: Picture a patient helper with a big table and a box of paint chips. Every photo goes through the same four steps:
+- `ol.step-list`, each `li` is `strong` (lead phrase) + the sentence(s):
+  1. **Shrink the photo.** The picture is scaled down to 200 pixels on its long side. A smaller picture has far fewer pixels to look at, so this is quick. Settings has a “Photo size” choice of 150, 200, 300 or 400.
+  2. **Sort the pixels into piles.** (`li#kmeans`) Every tiny dot of the picture, called a pixel, joins a pile of dots with a similar color. The method is called k-means, and “k” is the number of piles. “Number of colors” sets it: from 2 to 12, and 6 to start.
+  3. **Pick one color per pile and measure it.** Each pile gives one color, the average of its pixels. The app writes it as a HEX code and RGB numbers, works out what percent of the photo the pile covers, and lists the biggest piles first.
+  4. **Try more than once.** The first guess for the piles is random, so one run can end a little differently from the next. “Accuracy” repeats the sorting 1, 3 or 5 times and keeps the best result. The default is Balanced, with 3 tries.
+- `p` (note): If a photo has fewer distinct colors than you asked for, the app shows the colors that exist and tells you.
+- `h3#lab`: Why “Natural” color matching
+- `p`: To decide whether two pixels are alike, the app measures the distance between their colors. Plain RGB distance, which mixes red, green and blue, often disagrees with what the eye sees. “Natural” matching, the default, first converts colors to Lab, a color system built so that equal distances look about equally different to people. Palettes come out closer to what you would pick by eye. “Simple” skips the conversion and uses RGB, which is a little faster.
+
+**4. WebAssembly** (`h2#wasm`): WebAssembly: the speed boost
+
+- `p`: Browsers run JavaScript, which is flexible but slow at heavy number work. WebAssembly is a compact program format that a browser can run at close to desktop speed. OpenCV.js is OpenCV converted into that format, so the page needs no server to do the work.
+- `p`: The converted engine is large, about 11 MB. The first visit downloads it and shows “Preparing color engine…” while you wait. After that, the browser holds on to the file, so later visits start sooner. If the engine hasn’t started after 30 seconds, the app says so and offers Try again.
+- `h3#worker`: Why the page stays smooth
+- `p`: Sorting pixels is heavy work. If the page did it by itself, buttons would stop responding until it finished. Instead the work runs in a Web Worker, a separate background thread, so you can keep scrolling and tapping. If it takes longer than about 20 seconds, the app stops it, tells you, and offers Try again.
+- `h3#memory`: Cleaning up as it goes
+- `p`: WebAssembly gets its own block of memory, and the browser can’t tidy that block on its own. So the app deletes every temporary image it makes as soon as it is done with it. The automated tests extract palettes many times in a row and check that memory use stays flat.
+
+**5. IndexedDB** (`h2#indexeddb`): IndexedDB: your palette library
+
+- `p`: IndexedDB is a database built into every modern browser. A website can use it to keep data on your device, in a space other websites can’t open. Saved palettes stay there after you refresh the page, close the tab or restart the computer.
+- `p`: For each palette the app saves its colors (HEX, RGB and share), a small preview picture, its name, its date and whether it is a favorite. Your settings are saved too. The original photo is not kept.
+- `aside.callout#privacy` (`aria-labelledby="privacy-title"`)
+  - `h3#privacy-title`: What this means for you
+  - `ul` (`role="list"`), 4 `li`, each starts with a `strong` lead phrase:
+    1. **Private.** There is no server, no account and no tracking. The camera takes one photo when you tap Use camera, then turns off.
+    2. **Tied to this browser.** A library saved in one browser doesn’t appear in another browser or on another device.
+    3. **Yours to clear.** Clearing site data, using a private window or choosing Reset app data removes the library.
+    4. **Easy to back up.** Export saves a backup file, without the preview pictures. Import adds the palettes from a backup file.
+- `h3#updates`: Updates and a fresh start
+- `p`: The library has a version number. When an update changes how data is stored, the browser upgrades the library the next time the page opens. A tab of the app that is still open on the old version can block that upgrade. The app then asks you to close other tabs, and the upgrade finishes by itself once they are closed.
+- `p`: Reset app data deletes every saved palette, preview and setting from this browser. Find it in Repair or in Settings. It asks twice and offers Export first, because it can’t be undone.
+
+**6. When something goes wrong** (`h2#recover`): When something goes wrong
+
+Copy section 4.1 word for word (it is also `RECOVER_INTRO`, `RECOVER_STEPS` and `RECOVER_OUTRO` in `public/js/ui/copy.js`). Do not edit it here.
+- Intro: `p` with the bold sentence from 4.1.
+- Steps: `ol.step-list` with the 7 steps from 4.1; the bold part of each step is its `strong`.
+- Outro: `p` with the last line of 4.1.
+- Link `p`: **Open the app** (link to `/`) and choose Repair (the wrench button at the top) to restart the engine, export your library or reset app data.
+
+**7. Where it runs** (`h2#where`): Where it runs
+- `p`: The app is a small set of ordinary files published on Netlify. Netlify only hands those files to your browser. It never sees your photos, because all the color work happens on your device. The site sets strict security rules and loads nothing from other companies’ servers while you use it.
+
+**8. Accessibility** (`h2#a11y`): Accessibility
+- `p`: The app works with a keyboard and with screen readers. It respects your reduced motion, reduced transparency and contrast settings. Every color is shown as text (HEX, RGB and percent), never by color alone.
+
+**9. Credits** (`h2#credits`): Credits
+- `p`: Links to the tools and guides behind this app are on the Resources page. (“Resources page” is the link to `/resources.html`.)
+
+**10. Closing cards** (`nav.link-cards[aria-label="Where to next"]`, same markup as `resources.html`)
+
+| Title | Description (≤ 12 words) | Link |
+|---|---|---|
+| Open the app | Choose a photo and find its colors. | `/` |
+| Resources | Tools, guides and documentation behind this app. | `/resources.html` |
+
+**Facts behind the copy (checked against the code):** 200 px default and 150/200/300/400 choices (`LIMITS.sizeOptions`) · 2 to 12 colors, default 6
+(`LIMITS`, `DEFAULT_SETTINGS`) · attempts 1/3/5 with default 3 (`LIMITS.attemptOptions`) · 30 s engine start and 20 s base extraction limit
+(`TIMEOUTS`; the extraction limit grows with a larger photo size, which the page does not mention) · about 11 MB download · stored: palette, thumbnail
+(preview), settings, history; no original photo (`docs/03-indexeddb-storage.md` §2) · Reset app data lives in Repair and Settings (3.7) · Export has no
+previews (3.5).
+
+### 7.3 Accessibility and states for this page
+
+- **Headings:** one `h1`, then 7 `h2` in the order above, then `h3` under the section they belong to: `#lab` under `#opencv`; `#worker` and `#memory` under
+  `#wasm`; `#privacy-title` and `#updates` under `#indexeddb` (5 `h3`). No level is skipped.
+- **Names:** `ol.journey` has `aria-label="The journey of one photo"` and `role="list"` (list styles are removed). `aside.callout#privacy` is named by its `h3`
+  through `aria-labelledby="privacy-title"`. The callout `ul` has `role="list"`. The closing `nav` has `aria-label="Where to next"`. `ol.step-list` keeps native
+  numbers and needs no role. The back link and toolbar are as on the other content pages.
+- **Recovery text = 4.1 word for word.** The page and the Repair sheet show the same intro, 7 steps and outro. Any edit goes in 4.1 and `copy.js` first,
+  then here. Vera compares the page with the Repair sheet.
+- **Not color alone, no motion:** the tile numbers are text ("1.", "2."), not just a visual. The page has no animation and no script.
+- **Keyboard:** tab order is the reading order: skip link, toolbar, Back to the app, the links inside the text ("Open the app" in section 6 and
+  "Resources page" in section 9), then the two closing cards. The tiles and the callout are not links and are not tab stops.
+- **Targets and reflow:** every link and card is at least 44 px tall (24 px is the WCAG minimum). At 320 CSS px wide the four tiles stack in one column and
+  nothing scrolls sideways (1.4.10). At 200% text zoom at 1280 px nothing is cut off or scrolls sideways (1.4.4). Long words such as "WebAssembly" and
+  "IndexedDB" may wrap inside a tile.
+- **Surfaces:** tiles, the callout and cards are solid with a hairline edge, no glass on content (section 6.5).
+- **Offline or a failed load:** the page is static and needs nothing from the engine or the library. No waiting state exists on it, so no timeout copy is
+  needed.
+- **Reading level:** short sentences, each technical word explained where it first appears, no "we".
+
+### 7.4 Test hooks for Vera
+
+| Check | Expected |
+|---|---|
+| Both `/how-it-works` and `/how-it-works.html` | 200, page CSP |
+| Order inside `main#page-how` | `.page__back`, `h1`, `.page__lede`, `.page__intro`, `ol.journey`, then the `h2` sections |
+| `ol.journey li.journey__step` | 4, with `role=list` and the `aria-label` above |
+| `h2` ids in order | `opencv`, `wasm`, `indexeddb`, `recover`, `where`, `a11y`, `credits` (7) |
+| `h3` ids | `lab`, `worker`, `memory`, `privacy-title`, `updates` (5) |
+| Other ids that must exist | `kmeans` (a `li` in the OpenCV `ol.step-list`), `privacy` (on `aside.callout`). `what` must not exist |
+| The first `ol.step-list` (between `#opencv` and `#wasm`) | 4 `li` (OpenCV steps), the second `li` has `id="kmeans"` |
+| `#recover` list | 7 `ol.step-list > li`. Intro, steps and outro equal `#repair-help` (whitespace normalized) and 4.1 |
+| `nav.link-cards[aria-label="Where to next"] a.link-card` | 2, to `/` and `/resources.html` |
+| Words | No "we" or "our" as a word in the page text. No inline `style`, no `<script>` in `main`, no `.glass` in `main` |
+| Facts | The page text contains "200 pixels", "about 11 MB", "30 seconds", "about 20 seconds", and "Reset app data" (step 6 of the recovery list reads "in Repair or Settings") |
+| Layout | 320 px: no horizontal scroll, tiles in one column. 1280 px: tiles in one row. 1280 px at 200% text: no horizontal scroll |
+| Console | 0 errors |
 
 ## 8. Page outline: "Resources" (`resources.html`, `#page-resources`)
 

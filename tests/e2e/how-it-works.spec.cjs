@@ -53,7 +53,8 @@ test('(1) /how-it-works and /how-it-works.html return 200 with the page CSP', as
     expect(r.status(), p).toBe(200);
     expect(r.headers()['content-type']).toContain('text/html');
     const csp = r.headers()['content-security-policy'] || '';
-    expect(csp, `${p} CSP`).toContain("default-src 'none'");
+    expect(csp, `${p} CSP`).toContain("default-src 'self'");
+    expect(csp, `${p} CSP has no inline-script allowance`).not.toMatch(/script-src[^;]*'unsafe-inline'/);
     expect(csp, `${p} CSP has no eval`).not.toContain('unsafe-eval');
   }
 });
@@ -138,9 +139,9 @@ for (const path of ['/how-it-works.html', '/how-it-works']) {
       await page.goto(path);
       const onPage = await pageRecovery(page);
       const app = await appRecovery(await context.newPage());
-      // Only meaningful when the page has the 7 steps; the mutation must be detected.
-      const diffs = parity(onPage, app);
-      expect(diffs.length, 'mutation must be detected (or page has no "Reset app data" yet)').toBeGreaterThan(0);
+      // Meaningful only when the page really has the 7 steps (else any diff is vacuous), and the mutation must then be detected.
+      expect(onPage.steps.length, 'page has 7 recovery steps, so the control is not vacuous').toBe(7);
+      expect(parity(onPage, app).length, 'mutated page must differ from Repair').toBeGreaterThan(0);
       // And the control itself must catch a mutation in a copy of the Repair text.
       const mutated = { ...app, steps: app.steps.map((s, i) => (i === 5 ? s.replace('Reset app data', 'Reset the library') : s)) };
       expect(parity(app, mutated).length, 'parity() detects a changed step').toBeGreaterThan(0);
