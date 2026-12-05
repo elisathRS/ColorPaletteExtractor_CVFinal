@@ -38,7 +38,7 @@ export async function requestPersist() {
 }
 
 /**
- * Storage self-test for the Repair details (plain object, never throws, ~1 s). Opens a throwaway database, writes and reads a
+ * Storage self-test for the Repair details (plain object, never throws, ≤ ~15 s, usually under 1 s). Opens a throwaway database, writes and reads a
  * Blob, and reports each step as 'ok' or 'NAME: message'. Tells "storage disabled" from "our database is the problem".
  */
 export async function probeStorage({ timeoutMs = 4000 } = {}) {

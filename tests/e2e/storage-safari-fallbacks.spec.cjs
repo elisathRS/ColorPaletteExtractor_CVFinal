@@ -320,21 +320,85 @@ test.describe('storage: Safari fallbacks', () => {
     expect(r.ms).toBeLessThan(10500);
   });
 
-  test('(i3) a getDB() that resolves after closeDB() closes its connection and does not become the shared one', async ({ context }) => {
+  test('(i3) a getDB() that resolves after closeDB() closes its own connection, gets ABORT with openAborted, and does not become the shared one', async ({ context }) => {
     const { page } = await openStoragePage(context);
     const r = await page.evaluate(async () => {
       const S = await import('/js/storage/db.js?generation');
-      const origClose = IDBDatabase.prototype.close; let closes = 0;
-      IDBDatabase.prototype.close = function () { closes++; return origClose.call(this); };
-      const pending = S.getDB().then(() => 'resolved', (e) => e.code);
+      const origClose = IDBDatabase.prototype.close; const closed = [];
+      IDBDatabase.prototype.close = function () { closed.push(this); return origClose.call(this); };
+      const origOpen = IDBFactory.prototype.open; let aborted = null;
+      IDBFactory.prototype.open = function (...a) { const q = origOpen.apply(this, a); if (!aborted) { aborted = q; q.addEventListener('success', () => { aborted = q.result; }, { once: true }); } return q; };
+      const pending = S.getDB().then(() => 'resolved', (e) => ({ code: e.code, flag: e.openAborted }));
       S.closeDB();                                                    // before the open finished
       const first = await pending;
       const fresh = await S.getDB();                                  // a later getDB opens a new, usable connection
-      IDBDatabase.prototype.close = origClose;
-      return { first, closes, usable: !!fresh.transaction('settings').objectStore('settings') };
+      IDBDatabase.prototype.close = origClose; IDBFactory.prototype.open = origOpen;
+      return { first, abortedClosed: closed.includes(aborted), freshClosed: closed.includes(fresh), usable: !!fresh.transaction('settings').objectStore('settings') };
     });
-    expect(r.first).toBe('ABORT');
-    expect(r.closes).toBeGreaterThanOrEqual(1);
+    expect(r.first).toEqual({ code: 'ABORT', flag: true });
+    expect(r.abortedClosed).toBe(true);                               // the aborted connection itself was closed
+    expect(r.freshClosed).toBe(false);
     expect(r.usable).toBe(true);
+  });
+
+  test('(i4) attempt 2 upgrading, then a late UnknownError at ~9.5 s: no attempt 3, the open still ends by 10.5 s', async ({ context }) => {
+    test.setTimeout(30_000);
+    const { page } = await openStoragePage(context);
+    const r = await page.evaluate(async () => {
+      const orig = IDBFactory.prototype.open; let calls = 0;
+      IDBFactory.prototype.open = function () {
+        calls++; const fake = {};
+        if (calls === 1) return fake;                                 // silent -> abandoned at 3 s
+        if (calls === 2) {                                            // progress, then connection lost late
+          setTimeout(() => fake.onupgradeneeded?.({ oldVersion: 1 }), 50);
+          setTimeout(() => { Object.defineProperty(fake, 'error', { value: new DOMException('Connection to Indexed Database server lost', 'UnknownError') }); fake.onerror?.({}); }, 6200);
+          return fake;
+        }
+        setTimeout(() => fake.onblocked?.(), 50); return fake;        // attempt 3 would be blocked (and overrun)
+      };
+      const S = await import('/js/storage/db.js?lateunknown');
+      const t = performance.now();
+      const e = await S.getDB().then(() => null, (x) => ({ code: x.code, cn: x.cause?.name }));
+      IDBFactory.prototype.open = orig;
+      return { e, calls, ms: performance.now() - t };
+    });
+    expect(r.calls).toBe(2);
+    expect(r.e.code).toBe('UNAVAILABLE');
+    expect(r.ms).toBeLessThan(10500);
+  });
+
+  test('(i5) hung open, closeDB(), getDB() at once: old caller ABORT + openAborted, no error event, new connection resolves', async ({ context }) => {
+    test.setTimeout(30_000);
+    const { page } = await openStoragePage(context);
+    const r = await page.evaluate(async () => {
+      const orig = IDBFactory.prototype.open; let calls = 0;
+      IDBFactory.prototype.open = function (...a) { calls++; return calls === 1 ? {} : orig.apply(this, a); };
+      const S = await import('/js/storage/db.js?concurrent');
+      const events = []; S.onDbEvent((e) => events.push(e.type));
+      const old = S.getDB().then(() => 'resolved', (e) => ({ code: e.code, flag: e.openAborted, causeCode: e.cause?.code }));
+      S.closeDB();
+      const fresh = S.getDB().then((db) => [...db.objectStoreNames].length, (e) => e.code);
+      const res = { old: await old, fresh: await fresh, events: events.filter((t) => t === 'error') };
+      IDBFactory.prototype.open = orig;
+      return res;
+    });
+    expect(r.old).toMatchObject({ code: 'ABORT', flag: true, causeCode: 'OPEN_TIMEOUT' });
+    expect(r.events).toEqual([]);
+    expect(r.fresh).toBe(4);
+  });
+
+  test('(i6) a timeout after upgradeneeded says "upgrade did not finish" with the total time', async ({ context }) => {
+    test.setTimeout(30_000);
+    const { page } = await openStoragePage(context);
+    const r = await page.evaluate(async () => {
+      const orig = IDBFactory.prototype.open; let calls = 0;
+      IDBFactory.prototype.open = function () { calls++; const f = {}; if (calls === 1) setTimeout(() => f.onupgradeneeded?.({ oldVersion: 1 }), 50); return f; };
+      const S = await import('/js/storage/db.js?upgradetimeout');
+      const e = await S.getDB().then(() => null, (x) => ({ code: x.code, cm: x.cause?.message }));
+      IDBFactory.prototype.open = orig;
+      return e;
+    });
+    expect(r.code).toBe('OPEN_TIMEOUT');
+    expect(r.cm).toMatch(/upgrade did not finish in 10\d{3} ms/);
   });
 });
