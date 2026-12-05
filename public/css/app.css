@@ -565,6 +565,18 @@ img, video, canvas { max-width: 100%; display: block; }
 }
 .footer__links { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
 .footer a { display: inline-flex; align-items: center; min-height: 44px; }
+/* Reset app data: a real <button> that reads like a footer link, in danger color. Solid text on --bg, no glass, no chrome.
+   --danger on --bg: light #c4271d on #f2f2f7 = 5.15:1, dark #ff6961 on #000 = 7.45:1. The label ("Reset app data…") carries the meaning, not color alone.
+   Separation from the links: wrapper margin 16 px + footer gap 24 px = 40 px minimum (links are 16 px apart). */
+.footer__actions { display: flex; align-items: center; margin-inline-start: var(--space-4); }
+.footer__reset {
+  appearance: none; display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; margin: 0; padding: 0; border: 0; border-radius: var(--radius-sm);
+  background: transparent; color: var(--danger); font: inherit; text-align: start; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  text-decoration: underline; text-underline-offset: 2px;
+}
+.footer__reset:hover { text-decoration-thickness: 2px; }
+.footer__reset:active { color: color-mix(in oklab, var(--danger), var(--text-primary) 25%); }
+.footer__reset:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
 
 /* ============ 16. Responsive ============ */
 @media (max-width: 600px) {
@@ -608,6 +620,7 @@ img, video, canvas { max-width: 100%; display: block; }
   .drop-zone { border-color: currentColor; }
   .toast--error { box-shadow: inset 0 0 0 2px var(--danger); }
   .btn.glass.webcam__capture { background: #000; border-color: #fff; }
+  .footer__reset, .footer a { text-decoration-thickness: 2px; }   /* underline is the link cue; thicker for increased contrast. --danger is unchanged (5.15:1 / 7.45:1) */
 }
 @media (forced-colors: active) {
   .glass, .progress, .empty-state, .drop-zone, .library-tile, .swatch, .photo-preview, .webcam, .dialog, .page__toc, .link-card, .link-group, .journey__step, .callout { border: 1px solid CanvasText; box-shadow: none; }
@@ -620,6 +633,8 @@ img, video, canvas { max-width: 100%; display: block; }
   .btn, .toolbar__tab, .select, .input, .stepper, .segmented { border: 1px solid ButtonText; forced-color-adjust: auto; }
   .btn--primary, .toolbar__tab[aria-current="page"], .toolbar__tab[aria-selected="true"] { background: Highlight; color: HighlightText; }
   .btn.glass.webcam__capture { background: Canvas; color: CanvasText; border: 2px solid ButtonText; }
+  .footer__reset { color: LinkText; background: transparent; border: 0; forced-color-adjust: auto; }   /* same system color as the footer links; underline stays */
+  .footer__reset:focus-visible { outline: 3px solid Highlight; }
   .btn.btn--saved, .btn[data-saved="true"], .btn[aria-pressed="true"]:not(.btn--icon) { border: 2px solid Highlight; }
   .webcam__message { border: 1px solid CanvasText; border-top: 6px solid Highlight; }
   .swatch__chip, .palette-strip__seg, .swatch__bar::before { forced-color-adjust: none; }   /* palette colors are the product */
