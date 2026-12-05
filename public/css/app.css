@@ -530,7 +530,7 @@ img, video, canvas { max-width: 100%; display: block; }
 .page--links .link-list { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--space-1); }
 .link-list__item { display: grid; align-content: center; min-width: 0; }
 .link-list__item a { display: inline-flex; align-items: center; justify-self: start; min-height: 44px; min-width: 0; overflow-wrap: anywhere; font-size: var(--text-lg); }
-.link-list__desc { display: block; min-width: 0; overflow-wrap: anywhere; font-size: var(--text-md); line-height: 1.4; color: var(--text-secondary); margin-top: calc(var(--space-1) * -1); padding-bottom: var(--space-2); }
+.link-list__desc { display: block; min-width: 0; overflow-wrap: anywhere; font-size: var(--text-md); line-height: 1.4; color: var(--text-secondary); padding-bottom: var(--space-2); }
 .footer {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-6);
   max-width: var(--content-max); margin: 0 auto; padding: var(--space-4) var(--space-4) var(--space-8); font-size: var(--text-sm); color: var(--text-secondary);
