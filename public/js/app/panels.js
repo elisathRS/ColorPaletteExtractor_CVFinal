@@ -7,7 +7,7 @@ import { withTimeout } from './async.js';
 import { dbCall, flags } from './db-guard.js';
 import { exportNow } from './library.js';
 import { $, el, clear } from '../ui/dom.js';
-import { COPY, RECOVER_INTRO, RECOVER_STEPS, RECOVER_OUTRO, formatBytes } from '../ui/copy.js';
+import { COPY, RECOVER_INTRO, RECOVER_STEPS, RECOVER_OUTRO, SAFARI_TITLE, SAFARI_INTRO, SAFARI_STEPS, formatBytes } from '../ui/copy.js';
 import { setupDialog, openDialog, closeDialog } from '../ui/sheets.js';
 import { announce } from '../ui/announce.js';
 import { showToast } from '../ui/toast.js';
@@ -100,6 +100,14 @@ function buildHelp() {
     el('p', { text: RECOVER_OUTRO }));
 }
 
+function buildSafari() {
+  const box = $('repair-safari');
+  clear(box);
+  box.append(el('p', { id: 'repair-safari-title' }, el('strong', { text: SAFARI_TITLE })),
+    el('p', { text: SAFARI_INTRO }),
+    el('ol', {}, SAFARI_STEPS.map(([b, t]) => el('li', {}, el('strong', { text: b }), ' ' + t))));
+}
+
 function libraryError(db) {
   if (!db.code && !db.causeName && !db.causeMessage && !db.message) return 'None';
   const cause = db.causeName || db.causeMessage ? [db.causeName, db.causeMessage].filter(Boolean).join(': ') : (db.message || '');
@@ -169,6 +177,7 @@ export function initRepair() {
   const dlg = $('sheet-repair');
   setupDialog(dlg);
   buildHelp();
+  buildSafari();
   dlg.addEventListener('close', () => { repairOpen = false; });
   dlg.addEventListener('close', () => { for (const id of ['repair-engine-message', 'repair-export-message', 'repair-details-message']) feedback($(id), ''); });
   $('btn-repair-close').addEventListener('click', () => closeDialog(dlg));

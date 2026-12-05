@@ -146,6 +146,15 @@ export const RECOVER_STEPS = Object.freeze([
 ]);
 export const RECOVER_OUTRO = 'Your library lives only in this browser on this device. No copy exists on a server.';
 
+// 4.2 Safari note (Repair shows it only while the library can't open; how-it-works.html has the same text as static HTML).
+export const SAFARI_TITLE = 'If the library can’t open in Safari';
+export const SAFARI_INTRO = 'This can happen in Safari on a Mac. Try these in order.';
+export const SAFARI_STEPS = Object.freeze([
+  Object.freeze(['Reload the page.', 'Then check the library again.']),
+  Object.freeze(['Export what you can.', 'Choose Export library in Repair. This makes a backup file.']),
+  Object.freeze(['Test one setting, only if you want to.', 'Choose Safari → Settings… → Privacy, untick “Prevent cross-site tracking” and reload the page. If the library opens, that setting was the cause. Tick it again afterward, because it protects your privacy on every website.']),
+]);
+
 // Camera state id -> text (error name mapping lives in image/webcam.js).
 export const CAMERA_TEXT = Object.freeze({
   'camera-no-answer': COPY.cameraNoAnswer, 'camera-denied': COPY.cameraDenied, 'camera-none': COPY.cameraNone,

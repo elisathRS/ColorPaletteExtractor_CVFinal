@@ -28,6 +28,8 @@ export function renderDbBanner(db, h) {
   const box = $('banner-db');
   box.dataset.state = '';
   const set = (state, o) => { box.dataset.state = state; renderBanner(box, o); };
+  const safari = $('repair-safari');   // Safari note (ux-spec 4.2): only while the library can't open
+  if (safari) safari.hidden = db.status !== 'failed' && db.status !== 'repair';
   switch (db.status) {
     case 'failed': return set('db-open-failed', { kind: 'error', text: COPY.dbOpenFailed, buttons: [
       { label: 'Try again', id: 'btn-db-retry', onClick: h.retryDb, primary: true }, { label: 'Open Repair', id: 'btn-db-repair', onClick: h.openRepair }] });
