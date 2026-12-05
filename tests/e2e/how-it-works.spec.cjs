@@ -1,0 +1,215 @@
+// Guards the reorganized "How it works" page (plan: journey diagram, one h2 per technology, recovery text = Repair text).
+// Frozen names (plan §4): p.page__intro, ol.journey > li.journey__step, ol.step-list, aside.callout#privacy, nav.link-cards.
+const { test, expect } = require('@playwright/test');
+
+const norm = (s) => String(s).replace(/\s+/g, ' ').trim();
+const H2_IDS = ['opencv', 'wasm', 'indexeddb', 'recover', 'where', 'a11y', 'credits'];
+const H3_IDS = ['lab', 'worker', 'memory', 'updates'];
+const OLD_IDS = ['page-how', 'opencv', 'kmeans', 'lab', 'wasm', 'worker', 'memory', 'indexeddb', 'privacy', 'updates', 'recover', 'where', 'a11y', 'credits'];
+
+/** Recovery text on the page: intro, the 7 step-list items, outro (whitespace-normalized). */
+async function pageRecovery(page) {
+  return page.evaluate(() => {
+    const n = (s) => s.replace(/\s+/g, ' ').trim();
+    const sec = document.getElementById('recover');
+    const ol = sec && sec.querySelector('ol.step-list');
+    const ps = sec ? [...sec.querySelectorAll(':scope > p')] : [];
+    return {
+      intro: ps[0] ? n(ps[0].textContent) : null,
+      steps: ol ? [...ol.querySelectorAll(':scope > li')].map((li) => n(li.textContent)) : [],
+      outro: ol && ol.nextElementSibling && ol.nextElementSibling.tagName === 'P' ? n(ol.nextElementSibling.textContent) : null,
+    };
+  });
+}
+
+/** Recovery text in the running app's Repair sheet (#repair-help-body). */
+async function appRecovery(page) {
+  await page.goto('/');
+  await page.locator('#btn-repair').click();
+  await expect(page.locator('#repair-help-body li')).toHaveCount(7);
+  return page.evaluate(() => {
+    const n = (s) => s.replace(/\s+/g, ' ').trim();
+    const b = document.getElementById('repair-help-body');
+    return {
+      intro: n(b.querySelector(':scope > p:first-child').textContent),
+      steps: [...b.querySelectorAll('ol > li')].map((li) => n(li.textContent)),
+      outro: n(b.querySelector(':scope > p:last-child').textContent),
+    };
+  });
+}
+
+function parity(a, b) {
+  const diffs = [];
+  if (a.intro !== b.intro) diffs.push(`intro: ${a.intro} | ${b.intro}`);
+  if (a.outro !== b.outro) diffs.push(`outro: ${a.outro} | ${b.outro}`);
+  if (a.steps.length !== b.steps.length) diffs.push(`step count ${a.steps.length} vs ${b.steps.length}`);
+  a.steps.forEach((s, i) => { if (s !== b.steps[i]) diffs.push(`step ${i + 1}: ${s} | ${b.steps[i]}`); });
+  return diffs;
+}
+
+test('(1) /how-it-works and /how-it-works.html return 200 with the page CSP', async ({ request }) => {
+  for (const p of ['/how-it-works', '/how-it-works.html']) {
+    const r = await request.get(p);
+    expect(r.status(), p).toBe(200);
+    expect(r.headers()['content-type']).toContain('text/html');
+    const csp = r.headers()['content-security-policy'] || '';
+    expect(csp, `${p} CSP`).toContain("default-src 'none'");
+    expect(csp, `${p} CSP has no eval`).not.toContain('unsafe-eval');
+  }
+});
+
+for (const path of ['/how-it-works.html', '/how-it-works']) {
+  test.describe(`How it works at ${path}`, () => {
+    test('(2) main#page-how: header, lead, journey, then the h2/h3 outline in order', async ({ page }) => {
+      await page.goto(path);
+      await expect(page.locator('main#page-how.page')).toHaveCount(1);
+      // Direct-child order of main.
+      const kids = await page.evaluate(() => [...document.querySelector('main#page-how').children].map((el) => ({
+        tag: el.tagName.toLowerCase(), cls: [...el.classList], id: el.id,
+      })));
+      const idx = (pred) => kids.findIndex(pred);
+      const order = [
+        idx((k) => k.cls.includes('page__back')),
+        idx((k) => k.tag === 'h1'),
+        idx((k) => k.cls.includes('page__lede')),
+        idx((k) => k.cls.includes('page__intro')),
+        idx((k) => k.tag === 'ol' && k.cls.includes('journey')),
+        idx((k) => k.tag === 'h2' && k.id === 'opencv'),
+      ];
+      expect(order.every((i) => i >= 0), `missing header/lead/journey elements, positions ${order}`).toBe(true);
+      expect([...order].sort((a, b) => a - b), `wrong order, positions ${order}`).toEqual(order);
+
+      const journey = page.locator('main ol.journey');
+      await expect(journey).toHaveAttribute('role', 'list');
+      await expect(journey).toHaveAttribute('aria-label', 'The journey of one photo');
+      await expect(journey.locator(':scope > li.journey__step')).toHaveCount(4);
+
+      expect(await page.locator('main h2').evaluateAll((els) => els.map((e) => e.id)), 'h2 ids in order').toEqual(H2_IDS);
+      const h3 = await page.locator('main h3').evaluateAll((els) => els.map((e) => e.id).filter(Boolean));
+      expect(h3.filter((i) => H3_IDS.includes(i)), 'h3 ids in order').toEqual(H3_IDS);
+
+      // Callout labelled by its own h3.
+      const callout = page.locator('aside.callout#privacy');
+      await expect(callout).toHaveCount(1);
+      const lab = await callout.evaluate((el) => {
+        const t = document.getElementById(el.getAttribute('aria-labelledby') || '');
+        return { tag: t && t.tagName, inside: !!t && el.contains(t), text: t && t.textContent.trim() };
+      });
+      expect(lab.tag, 'aria-labelledby resolves to an H3').toBe('H3');
+      expect(lab.inside).toBe(true);
+      expect(lab.text).toBeTruthy();
+
+      // Closing cards.
+      const nav = page.locator('main nav.link-cards[aria-label="Where to next"]');
+      await expect(nav).toHaveCount(1);
+      await expect(nav.locator('a.link-card')).toHaveCount(2);
+      expect(await nav.locator('a.link-card').evaluateAll((as) => as.map((a) => a.getAttribute('href')))).toEqual(['/', '/resources.html']);
+      const closing = await page.evaluate(() => {
+        const m = document.querySelector('main#page-how'); const n = m.querySelector('nav.link-cards');
+        return n.parentElement === m && n === m.lastElementChild;
+      });
+      expect(closing, 'link cards close the page').toBe(true);
+      await expect(page.locator('nav.page__toc')).toHaveCount(0);
+    });
+
+    test('(3) every old id still exists (except the dropped #what)', async ({ page }) => {
+      await page.goto(path);
+      const missing = await page.evaluate((ids) => ids.filter((i) => !document.getElementById(i)), OLD_IDS);
+      expect(missing, 'old ids that vanished').toEqual([]);
+      await expect(page.locator('#what')).toHaveCount(0);
+      await expect(page.locator('#kmeans')).toHaveJSProperty('tagName', 'LI');
+    });
+
+    test('(4) recovery text on the page equals the Repair sheet, word for word', async ({ page, context }) => {
+      await page.goto(path);
+      const onPage = await pageRecovery(page);
+      expect(onPage.steps.length, '#recover ol.step-list li count').toBe(7);
+      const app = await appRecovery(await context.newPage());
+      expect(app.steps.length).toBe(7);
+      expect(parity(onPage, app), 'page vs Repair differences').toEqual([]);
+    });
+
+    test('(4b) negative control: one mutated string makes the parity check fail', async ({ page, context }) => {
+      await page.route(`**${path}`, async (route) => {
+        const res = await route.fetch();
+        const body = (await res.text()).replace('Reset app data', 'Reset the library');
+        await route.fulfill({ response: res, body });
+      });
+      await page.goto(path);
+      const onPage = await pageRecovery(page);
+      const app = await appRecovery(await context.newPage());
+      // Only meaningful when the page has the 7 steps; the mutation must be detected.
+      const diffs = parity(onPage, app);
+      expect(diffs.length, 'mutation must be detected (or page has no "Reset app data" yet)').toBeGreaterThan(0);
+      // And the control itself must catch a mutation in a copy of the Repair text.
+      const mutated = { ...app, steps: app.steps.map((s, i) => (i === 5 ? s.replace('Reset app data', 'Reset the library') : s)) };
+      expect(parity(app, mutated).length, 'parity() detects a changed step').toBeGreaterThan(0);
+      expect(parity(app, { ...app, steps: [...app.steps] }), 'parity() accepts identical text').toEqual([]);
+    });
+
+    test('(5) strict CSP hygiene: no inline style/script, no external loads, no glass in main', async ({ page }) => {
+      await page.goto(path);
+      await expect(page.locator('[style]')).toHaveCount(0);
+      await expect(page.locator('script:not([src])')).toHaveCount(0);
+      const ext = await page.evaluate(() => [...document.querySelectorAll('script[src], link[href], img[src], iframe[src], source[src], video[src], audio[src]')]
+        .map((el) => el.getAttribute('src') || el.getAttribute('href'))
+        .filter((u) => u && !u.startsWith('data:') && new URL(u, location.href).origin !== location.origin));
+      expect(ext, 'external src/href loads').toEqual([]);
+      await expect(page.locator('main .glass')).toHaveCount(0);
+    });
+
+    test('(6) every link in main is >= 44 px tall', async ({ page }) => {
+      await page.goto(path);
+      const links = await page.$$eval('main a[href]', (as) => as.map((a) => ({ href: a.getAttribute('href'), h: a.getBoundingClientRect().height })));
+      expect(links.length).toBeGreaterThan(0);
+      expect(links.filter((l) => l.h < 44), 'links shorter than 44 px').toEqual([]);
+    });
+
+    test('(7a) no horizontal scroll at 320 px wide (WCAG 1.4.10 Reflow)', async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 640 });
+      await page.goto(path);
+      const m = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
+      expect(m.sw, `scrollWidth ${m.sw} > clientWidth ${m.cw}`).toBeLessThanOrEqual(m.cw);
+    });
+
+    test('(7b) 200% text at 1280x800: no horizontal scroll, every link visible (WCAG 1.4.4 Resize text)', async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.goto(path);
+      await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+      const m = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
+      expect(m.sw, `scrollWidth ${m.sw} > clientWidth ${m.cw}`).toBeLessThanOrEqual(m.cw);
+      const hidden = await page.$$eval('main a[href]', (as) => as.filter((a) => { const r = a.getBoundingClientRect(); const cs = getComputedStyle(a); return r.width < 1 || r.height < 1 || cs.visibility === 'hidden' || cs.display === 'none' || r.right > document.documentElement.clientWidth + 1 || r.left < -1; }).map((a) => a.getAttribute('href')));
+      expect(hidden, 'links clipped or hidden at 200% text').toEqual([]);
+    });
+
+    test('(8) journey tiles: one row at 1280 px, one column at 320 px', async ({ page }) => {
+      const boxes = async () => page.$$eval('main ol.journey > li.journey__step', (els) => els.map((e) => { const r = e.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top + scrollY) }; }));
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.goto(path);
+      const wide = await boxes();
+      expect(wide.length).toBe(4);
+      expect(new Set(wide.map((b) => b.y)).size, `tiles share one row: ${JSON.stringify(wide)}`).toBe(1);
+      expect(new Set(wide.map((b) => b.x)).size, 'four distinct columns').toBe(4);
+      await page.setViewportSize({ width: 320, height: 640 });
+      const narrow = await boxes();
+      expect(new Set(narrow.map((b) => b.x)).size, `one column: ${JSON.stringify(narrow)}`).toBe(1);
+      expect(new Set(narrow.map((b) => b.y)).size, 'four rows').toBe(4);
+    });
+
+    test('(9) loads with 0 console errors, page errors, CSP violations or failed requests', async ({ page }) => {
+      const problems = [];
+      page.on('console', (m) => { if (m.type() === 'error' || /content security policy|refused to/i.test(m.text())) problems.push('console: ' + m.text()); });
+      page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
+      page.on('requestfailed', (r) => problems.push('requestfailed: ' + r.url()));
+      await page.addInitScript(() => {
+        window.__csp = [];
+        document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(e.violatedDirective + ' ' + e.blockedURI));
+      });
+      const resp = await page.goto(path);
+      expect(resp.status()).toBe(200);
+      await expect(page.locator('h1')).toHaveText('How it works');
+      expect(await page.evaluate(() => window.__csp), 'CSP violations').toEqual([]);
+      expect(problems).toEqual([]);
+    });
+  });
+}

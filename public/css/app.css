@@ -513,8 +513,25 @@ img, video, canvas { max-width: 100%; display: block; }
 .page__toc a { display: flex; align-items: center; min-height: 44px; }
 /* Resources layout (resources.html only; .page stays as is for how-it-works.html). Content surfaces: solid + hairline, never .glass. */
 .page--links { max-width: min(100%, 56rem); gap: var(--space-4); }
-.page--links .link-cards ul { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); }
-.page--links .link-cards li { font-size: var(--text-md); }
+/* Unscoped so the closing "Where to next" cards on how-it-works.html match Resources. Same specificity as `.page ul/li` above, and later, so it wins. */
+.link-cards ul { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); }
+.link-cards li { font-size: var(--text-md); }
+/* How it works components. All content surfaces: solid + hairline, never .glass, no backdrop-filter, no animation. */
+.page h3 { margin-top: var(--space-2); font-size: var(--text-lg); font-weight: var(--weight-semibold); color: var(--text-primary); }
+.page__intro { font-size: var(--text-lg); line-height: 1.5; color: var(--text-primary); }
+.page .journey { list-style: none; counter-reset: journey; margin: 0; padding: 0; display: grid; gap: var(--space-2); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.journey__step { counter-increment: journey; display: grid; gap: var(--space-1); align-content: start; min-width: 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--surface-solid); box-shadow: 0 0 0 1px var(--hairline); }
+.journey__title { font-size: var(--text-md); font-weight: var(--weight-semibold); color: var(--text-primary); min-width: 0; overflow-wrap: anywhere; }
+.journey__title::before { content: counter(journey) ". "; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.journey__text { font-size: var(--text-md); line-height: 1.4; color: var(--text-secondary); min-width: 0; overflow-wrap: anywhere; }
+.page .step-list { gap: var(--space-3); }
+.step-list > li { min-width: 0; overflow-wrap: anywhere; padding-inline-start: var(--space-1); }
+.step-list > li > strong { font-weight: var(--weight-semibold); color: var(--text-primary); }
+.callout { display: grid; gap: var(--space-2); padding: var(--space-4) var(--space-5); border-radius: var(--radius-md); background: var(--surface-solid); box-shadow: 0 0 0 1px var(--hairline); }
+.page .callout h3 { margin: 0; font-size: var(--text-xl); }
+.callout li { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 399px) { .page .journey { grid-template-columns: minmax(0, 1fr); } }   /* 320 px: one column */
+@media (min-width: 900px) { .page .journey { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-inline: calc(-1 * var(--space-8)); } }   /* one row of 4; breaks out of the 68ch column by 32 px each side (fits since viewport >= 900) */
 .link-card {
   display: grid; gap: var(--space-1); align-content: center; min-height: 44px; height: 100%; padding: var(--space-4);
   border-radius: var(--radius-md); background: var(--surface-solid); box-shadow: 0 0 0 1px var(--hairline);
@@ -575,14 +592,14 @@ img, video, canvas { max-width: 100%; display: block; }
 }
 @media (prefers-contrast: more) {
   .btn--secondary, .btn--destructive, .select, .input, .stepper, .segmented { border-width: 2px; }
-  .swatch, .library-tile, .photo-preview, .webcam, .palette-strip, .banner, .progress, .empty-state, .dialog, .page__toc, .link-card, .link-group { box-shadow: 0 0 0 2px currentColor; }
+  .swatch, .library-tile, .photo-preview, .webcam, .palette-strip, .banner, .progress, .empty-state, .dialog, .page__toc, .link-card, .link-group, .journey__step, .callout { box-shadow: 0 0 0 2px currentColor; }
   .link-card:hover { box-shadow: 0 0 0 3px currentColor; }
   .drop-zone { border-color: currentColor; }
   .toast--error { box-shadow: inset 0 0 0 2px var(--danger); }
   .btn.glass.webcam__capture { background: #000; border-color: #fff; }
 }
 @media (forced-colors: active) {
-  .glass, .progress, .empty-state, .drop-zone, .library-tile, .swatch, .photo-preview, .webcam, .dialog, .page__toc, .link-card, .link-group { border: 1px solid CanvasText; box-shadow: none; }
+  .glass, .progress, .empty-state, .drop-zone, .library-tile, .swatch, .photo-preview, .webcam, .dialog, .page__toc, .link-card, .link-group, .journey__step, .callout { border: 1px solid CanvasText; box-shadow: none; }
   .link-card:hover { border-color: Highlight; box-shadow: none; }
   /* Banner: keep the 6 px status bar (do not reset border-inline-start); only the other three sides become 1 px system-color lines. */
   .banner { border-block: 1px solid CanvasText; border-inline-end: 1px solid CanvasText; border-inline-start: 6px solid Highlight; box-shadow: none; }
