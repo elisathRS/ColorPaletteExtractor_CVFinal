@@ -76,6 +76,7 @@ test.describe('Footer', () => {
     await expect(b).toHaveAttribute('type', 'button');
     expect(await b.textContent()).toBe(LABEL);
     expect(await b.textContent(), 'no trailing ellipsis or dots (owner request)').not.toMatch(/(\u2026|\.)\s*$/);
+    await expect(b).toHaveAccessibleName(LABEL);
     expect(await b.evaluate((e) => e.hasAttribute('aria-label')), 'no aria-label').toBe(false);
     expect(await b.evaluate((e) => e.hasAttribute('aria-haspopup')), 'no aria-haspopup').toBe(false);
     const pos = await b.evaluate((e) => {

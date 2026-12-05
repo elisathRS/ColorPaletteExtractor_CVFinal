@@ -86,7 +86,7 @@ test.describe('Reset app data', () => {
     await seed(page);
     await page.locator('#btn-repair').click();
     await expect(page.locator('#sheet-repair')).toBeVisible();
-    await expect(page.locator('#btn-open-reset')).toHaveText(/Reset app data/);
+    await expect(page.locator('#btn-open-reset')).toHaveText('Reset app data…');
     await page.locator('#btn-open-reset').click();
     await runReset(page);
     await expect(page.locator('#dialog-reset')).toBeHidden();
@@ -155,7 +155,7 @@ test.describe('Reset app data', () => {
     await A.openApp(page);
     await page.locator('#btn-settings').click();
     await expect(page.locator('#btn-settings-reset-data')).toBeVisible();
-    await expect(page.locator('#btn-settings-reset-data')).toHaveText(/Reset app data/);
+    await expect(page.locator('#btn-settings-reset-data')).toHaveText('Reset app data…');
     const check = async (label) => {
       // the dialog's open transition is not always listed in getAnimations(): settle before sampling colors (axe is not loosened)
       await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
