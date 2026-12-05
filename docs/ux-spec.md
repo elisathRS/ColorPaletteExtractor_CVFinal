@@ -347,14 +347,17 @@ lengthen the 7 steps everyone reads; (2) 4.1 is mirrored word for word on How it
 test and the 7-step list untouched; (3) a person with the error sees the fix next to Export library, not hidden in a closed "Need more help?" disclosure.
 Step 7 "Still stuck?" is unchanged (it is Chrome-only and destructive; this note is neither).
 
-**Repair sheet.** `#repair-safari`, a `<div role="group" aria-labelledby="repair-safari-title">` inside section 2 (Library), after the Export library
-explanation and **outside** `#repair-help-body` (the parity test reads the first and last `p` of that element). It is `hidden` except when `#banner-db`
-has `data-state` `db-open-failed` or `repair` (the library can't open). It is not shown for `db-blocked`, `db-outdated` or `db-version-error`.
+**Repair sheet.** Markup: `div.callout#repair-safari[role=group][aria-labelledby=repair-safari-title]` (it reuses the callout look), inside section 2
+(Library), after the Export library explanation and **outside** `#repair-help-body` (the parity test reads the first and last `p` of that element).
+The title is `p#repair-safari-title` with a `strong` inside (the id is on the `p`), followed by the intro `p` and an `ol.step-list` with 3 `li`.
+The `hidden` attribute sits on `#repair-safari` itself and is derived from the banner state: it is not hidden only when `#banner-db` has
+`data-state` `db-open-failed` or `repair` (the library can't open). It stays hidden for `db-blocked`, `db-outdated` or `db-version-error`.
 No browser sniffing: the title names the browser, so other browsers can skip it. Not announced separately (the banner already announces the error).
-Inside the dialog the title is a `p` with `strong`, not a heading, so the sheet's heading order stays unchanged.
+Inside the dialog the title is a `p` with `strong`, not a heading, so the sheet's heading order stays unchanged. In the Repair sheet both lists
+(the recovery help list and the Safari list) have `class="step-list"`.
 
-**How it works.** Always visible (static HTML), at the end of section 6, after the recovery outro and before the "Open the app" link: `h3#safari`, one
-intro `p`, one `ol.step-list` with 3 `li`. Same words as the Repair note.
+**How it works.** Always visible (static HTML). The Safari block goes **last in section 6**, after the "Open the app" link `p`, so the general link
+paragraph does not fall under the Safari subsection: `h3#safari`, one intro `p`, one `ol.step-list` with 3 `li`. Same words as the Repair note.
 
 **Copy (final).** Menu path is Apple's wording: Safari → Settings… → Privacy → “Prevent cross-site tracking”.
 
@@ -481,7 +484,7 @@ differ, this section wins.
 | 3 | OpenCV.js section, with its Lab sub-section | `h2`, 2 `p`, `ol.step-list` (4 `li`), 1 `p` note, `h3`, 1 `p` | `#opencv`, `#kmeans` (on step 2 `li`), `#lab` |
 | 4 | WebAssembly section, with 2 sub-sections | `h2`, 2 `p`, `h3` + `p`, `h3` + `p` | `#wasm`, `#worker`, `#memory` |
 | 5 | IndexedDB section: what is saved, "What this means for you" callout, updates | `h2`, 2 `p`, `aside.callout`, `h3` + 2 `p` | `#indexeddb`, `#privacy` (on the `aside`), `#privacy-title` (its `h3`), `#updates` |
-| 6 | When something goes wrong | `h2`, bold intro `p`, `ol.step-list` (7 `li`), outro `p`, link `p` | `#recover` |
+| 6 | When something goes wrong | `h2`, bold intro `p`, `ol.step-list` (7 `li`), outro `p`, link `p`, then the Safari block (`h3`, `p`, `ol.step-list` with 3 `li`) | `#recover` |
 | 7 | Where it runs | `h2`, 1 `p` | `#where` |
 | 8 | Accessibility | `h2`, 1 `p` | `#a11y` |
 | 9 | Credits | `h2`, 1 `p` | `#credits` |
@@ -553,9 +556,9 @@ Copy section 4.1 word for word (it is also `RECOVER_INTRO`, `RECOVER_STEPS` and 
 - Intro: `p` with the bold sentence from 4.1.
 - Steps: `ol.step-list` with the 7 steps from 4.1; the bold part of each step is its `strong`.
 - Outro: `p` with the last line of 4.1.
-- Safari block (4.2), after the outro: `h3#safari` (title), `p` (intro), `ol.step-list` with 3 `li` (bold lead in `strong`). Same words as 4.2; this block
-  is not part of the 4.1 parity check.
 - Link `p`: **Open the app** (link to `/`) and choose Repair (the wrench button at the top) to restart the engine, export your library or reset app data.
+- Safari block (4.2), **last in the section, after the link `p`**: `h3#safari` (title), `p` (intro), `ol.step-list` with 3 `li` (bold lead in `strong`).
+  Same words as 4.2; this block is not part of the 4.1 parity check.
 
 **7. Where it runs** (`h2#where`): Where it runs
 - `p`: The app is a small set of ordinary files published on Netlify. Netlify only hands those files to your browser. It never sees your photos, because all the color work happens on your device. The site sets strict security rules and loads nothing from other companies’ servers while you use it.
@@ -612,7 +615,7 @@ previews (3.5).
 | `ol.journey li.journey__step` | 4, with `role=list` and the `aria-label` above |
 | `h2` ids in order | `opencv`, `wasm`, `indexeddb`, `recover`, `where`, `a11y`, `credits` (7) |
 | `h3` ids | `lab`, `worker`, `memory`, `privacy-title`, `updates`, `safari` (6) |
-| Safari block | After the recovery outro: `h3#safari`, `p`, `ol.step-list` with 3 `li`. Text equals `SAFARI_*` in `copy.js` and 4.2. In the app, `#repair-safari` is visible only when `#banner-db` is `db-open-failed` or `repair`, hidden otherwise, and is outside `#repair-help-body` |
+| Safari block | Last in section 6, after the link paragraph: `h3#safari`, `p`, `ol.step-list` with 3 `li`. Text equals `SAFARI_*` in `copy.js` and 4.2. In the app, `#repair-safari` (`div.callout[role=group]`, title `p#repair-safari-title`) has `hidden` on itself unless `#banner-db` is `db-open-failed` or `repair`, and is outside `#repair-help-body`. Both Repair lists have `class="step-list"` |
 | Other ids that must exist | `kmeans` (a `li` in the OpenCV `ol.step-list`), `privacy` (on `aside.callout`). `what` must not exist |
 | The first `ol.step-list` (between `#opencv` and `#wasm`) | 4 `li` (OpenCV steps), the second `li` has `id="kmeans"` |
 | `#recover` list | 7 `ol.step-list > li`. Intro, steps and outro equal `#repair-help` (whitespace normalized) and 4.1 |

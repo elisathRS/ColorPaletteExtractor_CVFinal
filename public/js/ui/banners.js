@@ -24,12 +24,17 @@ export function renderEngineBanner(engine, h) {
     { label: 'Open Repair', id: 'btn-engine-repair', onClick: h.openRepair }] });
 }
 
+const DB_STATE = { failed: 'db-open-failed', blocked: 'db-blocked', outdated: 'db-outdated', version: 'db-version-error', repair: 'repair' };
+function dbBannerState(db) { return DB_STATE[db.status] || null; }
+
 export function renderDbBanner(db, h) {
   const box = $('banner-db');
   box.dataset.state = '';
   const set = (state, o) => { box.dataset.state = state; renderBanner(box, o); };
-  const safari = $('repair-safari');   // Safari note (ux-spec 4.2): only while the library can't open
-  if (safari) safari.hidden = db.status !== 'failed' && db.status !== 'repair';
+  const state = dbBannerState(db);
+  // Safari note (ux-spec 4.2): only while the library can't open
+  const safari = $('repair-safari');
+  if (safari) safari.hidden = state !== 'db-open-failed' && state !== 'repair';
   switch (db.status) {
     case 'failed': return set('db-open-failed', { kind: 'error', text: COPY.dbOpenFailed, buttons: [
       { label: 'Try again', id: 'btn-db-retry', onClick: h.retryDb, primary: true }, { label: 'Open Repair', id: 'btn-db-repair', onClick: h.openRepair }] });

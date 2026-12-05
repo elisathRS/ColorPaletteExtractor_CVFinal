@@ -96,7 +96,7 @@ function buildHelp() {
   const body = $('repair-help-body');
   clear(body);
   body.append(el('p', {}, el('strong', { text: RECOVER_INTRO })),
-    el('ol', {}, RECOVER_STEPS.map(([b, t]) => el('li', {}, el('strong', { text: b }), ' ' + t))),
+    el('ol', { class: 'step-list' }, RECOVER_STEPS.map(([b, t]) => el('li', {}, el('strong', { text: b }), ' ' + t))),
     el('p', { text: RECOVER_OUTRO }));
 }
 
@@ -105,7 +105,7 @@ function buildSafari() {
   clear(box);
   box.append(el('p', { id: 'repair-safari-title' }, el('strong', { text: SAFARI_TITLE })),
     el('p', { text: SAFARI_INTRO }),
-    el('ol', {}, SAFARI_STEPS.map(([b, t]) => el('li', {}, el('strong', { text: b }), ' ' + t))));
+    el('ol', { class: 'step-list' }, SAFARI_STEPS.map(([b, t]) => el('li', {}, el('strong', { text: b }), ' ' + t))));
 }
 
 function libraryError(db) {

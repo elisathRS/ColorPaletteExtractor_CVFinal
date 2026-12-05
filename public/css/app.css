@@ -531,6 +531,12 @@ img, video, canvas { max-width: 100%; display: block; }
 .page .callout h3 { margin: 0; font-size: var(--text-lg); font-weight: var(--weight-semibold); }
 .callout ul { padding-inline-start: var(--space-5); }   /* keeps its bullets (no list-style reset). Same specificity (0,1,1) as `.page ul` above and later in the file, so it wins */
 .callout li { min-width: 0; overflow-wrap: anywhere; }
+/* Repair sheet (#repair-safari): the same callout, outside .page. Solid + hairline, no glass. Title sits one step below the section h3 (--text-lg). */
+.sheet .callout { padding: var(--space-3) var(--space-4); }
+.sheet .callout > p { margin: 0; font-size: var(--text-sm); line-height: 1.4; min-width: 0; overflow-wrap: anywhere; }
+.sheet .callout > p:first-child { font-size: var(--text-md); font-weight: var(--weight-semibold); color: var(--text-primary); }
+/* Numbered steps inside the sheet (recovery help, Safari note) and inside a disclosure body. Native numbers, so the indent must clear them. */
+.sheet .step-list, .disclosure__body .step-list { margin: 0; padding-inline-start: var(--space-5); display: grid; gap: var(--space-2); }
 /* Journey grid, mobile-first, em-based so it follows text size: 1 column, 2 from 25em, 4 from 56em. No breakout margin: always inside the 68ch column. */
 @media (min-width: 25em) { .page .journey { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 56em) { .page .journey { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
