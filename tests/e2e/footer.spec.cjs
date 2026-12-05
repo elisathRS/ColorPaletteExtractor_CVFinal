@@ -320,6 +320,68 @@ test.describe('Footer', () => {
     expect(f, 'focus on the visible view h1, not body').toEqual({ tag: 'H1', inView: true });
   });
 
+  test('link-to-link boxes at 320 px: no overlap, >= 16 px apart horizontally on the same row', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await A.openApp(page);
+    const m = await rects(page);
+    let sameRowPairs = 0;
+    for (let i = 0; i < m.links.length; i++) for (let j = i + 1; j < m.links.length; j++) {
+      const a = m.links[i], b = m.links[j];
+      expect(a.x < b.r && b.x < a.r && a.y < b.b && b.y < a.b, `links ${i}/${j} overlap`).toBe(false);
+      if (Math.abs(a.y - b.y) < 1) { sameRowPairs++; expect(Math.max(b.x - a.r, a.x - b.r), `horizontal gap links ${i}/${j}`).toBeGreaterThanOrEqual(16); }
+    }
+    expect(sameRowPairs, 'at least one adjacent pair shares a row at 320 (the gap check is not vacuous)').toBeGreaterThan(0);
+  });
+
+  test('IndexedDB open hangs: clicking the footer button still opens step 1 in < 1.5 s and changes no app state', async ({ page }) => {
+    await page.addInitScript(() => {
+      // every open() returns a request that never fires: the library is "stuck", the reset must not wait for it
+      IDBFactory.prototype.open = function () { return new EventTarget(); };
+    });
+    await A.openApp(page);
+    const state = () => page.evaluate(() => ({ hash: location.hash, views: [...document.querySelectorAll('.view')].map((v) => `${v.id}:${v.hidden}:${v.dataset.state || ''}`), open: [...document.querySelectorAll('dialog')].filter((d) => d.open).map((d) => d.id) }));
+    const before = await state();
+    expect(before.open, 'negative control: nothing open before the click').toEqual([]);
+    const t0 = Date.now();
+    await page.locator(RESET).click();
+    await expect(page.locator('#dialog-reset')).toBeVisible({ timeout: 1500 });
+    expect(Date.now() - t0, 'ms from click to dialog').toBeLessThan(1500);
+    await expect(page.locator('#dialog-reset')).toHaveAttribute('data-step', '1');
+    const after = await state();
+    expect({ ...after, open: [] }).toEqual({ ...before, open: [] });
+    expect(after.open).toEqual(['dialog-reset']);
+  });
+
+  test('late delete from the footer: focus is never on body between Delete and the toast, and ends on the footer button', async ({ page }) => {
+    await A.openApp(page);
+    await expect(page.locator('#banner-engine')).toBeHidden({ timeout: A.ENGINE_MS });
+    await page.locator(RESET).click();
+    await page.locator('#btn-reset-continue').click();
+    await expect(page.locator('#dialog-reset')).toHaveAttribute('data-step', '2');
+    await page.evaluate(() => { window.__bodyFocus = 0; window.__iv = setInterval(() => { if (document.activeElement === document.body) window.__bodyFocus++; }, 5); });
+    await page.locator('#btn-reset-confirm').click();
+    await expect(page.locator('#toast')).toContainText('All app data deleted. The app is empty now.', { timeout: 20_000 });
+    await expect(page.locator(RESET)).toBeFocused();
+    const n = await page.evaluate(() => { clearInterval(window.__iv); return window.__bodyFocus; });
+    expect(n, 'samples with focus on body').toBe(0);
+  });
+
+  test('Settings opener, sheet closed behind the dialog: focus is never body (footer button or the visible h1)', async ({ page }) => {
+    await A.openApp(page);
+    await page.locator('#btn-settings').click();
+    await expect(page.locator('#sheet-settings')).toBeVisible();
+    await page.locator('#btn-settings-reset-data').click();
+    await expect(page.locator('#dialog-reset')).toBeVisible();
+    await page.locator('#sheet-settings').evaluate((d) => d.close());
+    await page.locator('#btn-reset-cancel').click();
+    await expect(page.locator('#dialog-reset')).toBeHidden();
+    await expect.poll(() => page.evaluate(() => document.activeElement.id), 'focus left the closed dialog').not.toBe('btn-reset-cancel');
+    await page.waitForTimeout(300); // let the close handler's fallback settle (focus must not drift to body afterwards)
+    const f = await page.evaluate(() => { const e = document.activeElement; return { id: e.id, tag: e.tagName, body: e === document.body, inView: !!e.closest('.view:not([hidden])') }; });
+    expect(f.body, JSON.stringify(f)).toBe(false);
+    expect(f.id === 'btn-footer-reset' || (f.tag === 'H1' && f.inView), JSON.stringify(f)).toBe(true);
+  });
+
   test('axe: start view with the new footer has no violations (light and dark)', async ({ page }) => {
     for (const scheme of ['light', 'dark']) {
       await page.emulateMedia({ colorScheme: scheme });
