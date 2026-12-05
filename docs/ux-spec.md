@@ -451,7 +451,7 @@ differ, this section wins.
 | 7 | Where it runs | `h2`, 1 `p` | `#where` |
 | 8 | Accessibility | `h2`, 1 `p` | `#a11y` |
 | 9 | Credits | `h2`, 1 `p` | `#credits` |
-| 10 | Closing cards | `nav.link-cards[aria-label="Where to next"]`, 2 `a.link-card` | – |
+| 10 | Closing cards | `nav.link-cards[aria-label="Where to next"] > ul[role=list] > li > a.link-card` (2 cards), the same markup as `resources.html` | – |
 
 No table of contents. The journey diagram is the overview, and the seven `h2` headings give screen reader users a heading list to jump by. The old `#what`
 section is merged into the lead paragraph, so `#what` no longer exists. `#privacy-title` is new (the callout needs a heading id for `aria-labelledby`).
@@ -555,8 +555,11 @@ previews (3.5).
 - **Not color alone, no motion:** the tile numbers are text ("1.", "2."), not just a visual. The page has no animation and no script.
 - **Keyboard:** tab order is the reading order: skip link, toolbar, Back to the app, the links inside the text ("Open the app" in section 6 and
   "Resources page" in section 9), then the two closing cards. The tiles and the callout are not links and are not tab stops.
-- **Targets and reflow:** every link and card is at least 44 px tall (24 px is the WCAG minimum). At 320 CSS px wide the four tiles stack in one column and
-  nothing scrolls sideways (1.4.10). At 200% text zoom at 1280 px nothing is cut off or scrolls sideways (1.4.4). Long words such as "WebAssembly" and
+- **Targets:** the two closing cards, the back button and the toolbar buttons are at least 44 px tall. Links inside a sentence ("Open the app" in
+  section 6 and "Resources page" in section 9) are exempt from the 44 px rule (WCAG 2.5.8, inline exception; decision in log row 192). They still need a
+  visible focus ring and a target that is not smaller than the line of text.
+- **Reflow:** the journey tiles sit in 4 columns at 56em and wider (inside the page column), 2 columns from 25em, and 1 column below 25em (decision in
+  log row 195). At 1280 px they are one row and at 320 CSS px one column, with nothing scrolling sideways (1.4.10). At 200% text zoom at 1280 px nothing is cut off or scrolls sideways (1.4.4). Long words such as "WebAssembly" and
   "IndexedDB" may wrap inside a tile.
 - **Surfaces:** tiles, the callout and cards are solid with a hairline edge, no glass on content (section 6.5).
 - **Offline or a failed load:** the page is static and needs nothing from the engine or the library. No waiting state exists on it, so no timeout copy is
@@ -578,7 +581,8 @@ previews (3.5).
 | `nav.link-cards[aria-label="Where to next"] a.link-card` | 2, to `/` and `/resources.html` |
 | Words | No "we" or "our" as a word in the page text. No inline `style`, no `<script>` in `main`, no `.glass` in `main` |
 | Facts | The page text contains "200 pixels", "about 11 MB", "30 seconds", "about 20 seconds", and "Reset app data" (step 6 of the recovery list reads "in Repair or Settings") |
-| Layout | 320 px: no horizontal scroll, tiles in one column. 1280 px: tiles in one row. 1280 px at 200% text: no horizontal scroll |
+| Layout | Tiles: 4 columns at ≥ 56em inside the page column, 2 columns at ≥ 25em, 1 column below. 320 px: no horizontal scroll, tiles in one column. 1280 px: tiles in one row. 1280 px at 200% text: no horizontal scroll |
+| Target height | The 2 closing cards, `a.page__back` and the toolbar buttons are ≥ 44 px tall. Links inside a sentence ("Open the app", "Resources page") are exempt (WCAG 2.5.8 inline exception) |
 | Console | 0 errors |
 
 ## 8. Page outline: "Resources" (`resources.html`, `#page-resources`)
