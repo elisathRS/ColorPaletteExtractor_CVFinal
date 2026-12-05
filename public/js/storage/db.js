@@ -85,10 +85,11 @@ let stale = false;      // closed because another tab upgraded/deleted: page mus
  */
 export function openDB({ name = DB_NAME, version = DB_VERSION, timeoutMs = OPEN_TIMEOUT_MS, softMs = 0, quiet = false, attempt = 1, totalMs = 0 } = {}) {
   return new Promise((resolve, reject) => {
-    let idb;
-    try { idb = typeof indexedDB === 'undefined' ? null : indexedDB; } catch (e) { idb = null; }   // touching `indexedDB` can itself throw SecurityError
+    let idb, idbErr = null;
+    try { idb = typeof indexedDB === 'undefined' ? null : indexedDB; } catch (e) { idb = null; idbErr = e; }   // touching `indexedDB` can itself throw SecurityError
     let settled = false, blocked = false, req, timer = 0, soft = 0;
     const fail = (err) => { if (settled) return; settled = true; clearTimeout(timer); clearTimeout(soft); if (!quiet) emit('error', { error: err }); reject(err); };
+    if (idbErr) return fail(toStorageError(idbErr, { phase: 'open' }));   // keep the real error (e.g. SecurityError)
     if (!idb) return fail(new StorageError('UNAVAILABLE', 'IndexedDB is not available in this browser.', rawCause('NotSupportedError', 'indexedDB is undefined or blocked')));
     timer = setTimeout(() => {
       fail(blocked
