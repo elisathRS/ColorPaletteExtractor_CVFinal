@@ -212,6 +212,7 @@ export function initRepair() {
     catch { feedback(msg, COPY.exportError, 'error'); }
   });
   $('btn-open-reset').addEventListener('click', (e) => openReset({ opener: e.currentTarget }));
+  $('btn-footer-reset').addEventListener('click', (e) => openReset({ opener: e.currentTarget }));
   $('btn-copy-details').addEventListener('click', async () => {
     const ok = await copyText($('repair-details-list').dataset.text || '');
     if (ok) feedback($('repair-details-message'), COPY.copiedDetails); else feedback($('repair-details-message'), COPY.copyError, 'error');
@@ -253,6 +254,11 @@ export function initReset() {
   const dlg = $('dialog-reset');
   setupDialog(dlg, { backdropClose: false });
   dlg.addEventListener('cancel', (e) => { if (flags.resetting) e.preventDefault(); });   // Esc does nothing while deleting
+  dlg.addEventListener('close', () => {                   // runs after setupDialog's focus restore: never leave focus on body
+    if (document.activeElement && document.activeElement !== document.body) return;
+    const h1 = document.querySelector('.view:not([hidden]) h1');
+    (document.getElementById('btn-footer-reset') || h1)?.focus();
+  });
   $('btn-reset-cancel').addEventListener('click', () => closeDialog(dlg));
   $('btn-reset-export').addEventListener('click', async () => {
     try { await exportNow({ quiet: true }); resetMessage(COPY.exportedContinue, { state: 'ok' }); $('btn-reset-continue').focus(); } catch { resetMessage(COPY.exportError); }
@@ -269,7 +275,7 @@ export function initReset() {
       await withTimeout(resetLibrary({ deleteDb: true }), TIMEOUTS.resetMs + 1000, 'RESET_TIMEOUT');
       try { await withTimeout(getDB(), TIMEOUTS.dbOpenMs, 'DB_OPEN_TIMEOUT'); } catch { /* reopened lazily by the next call */ }
       flags.resetting = false;
-      closeDialog(dlg);                                  // focus returns to the button that opened it (Settings or Repair)
+      closeDialog(dlg);                                  // focus returns to the button that opened it (Settings, Repair or the footer button)
       resetCtx.onDone?.(); fillSettings(store.get().settings); if (repairOpen) refreshRepair();
       showToast({ text: COPY.resetDone, ms: TIMEOUTS.toastLongMs });
       announce(COPY.resetDone);
