@@ -298,7 +298,17 @@ test.describe('Footer', () => {
     expect(await page.evaluate(() => !!document.activeElement.closest('#footer'))).toBe(true);
   });
 
-  test('focus fallback: opener gone -> footer button; footer button gone too -> visible view h1 (never body)', async ({ page }) => {
+  // Atlas decision: opener === footer button -> that button; opener gone/hidden -> the visible view h1; never body, never the footer button as a stand-in.
+  const focusDesc = (page) => page.evaluate(() => { const e = document.activeElement; return { id: e.id, tag: e.tagName, body: e === document.body, inView: !!e.closest('.view:not([hidden])') }; });
+  const expectH1 = async (page) => {
+    await expect(page.locator('#dialog-reset')).toBeHidden();
+    await expect.poll(() => page.evaluate(() => document.activeElement.id), 'focus left the closed dialog').not.toBe('btn-reset-cancel');
+    await page.waitForTimeout(300); // let the close handler settle: focus must not drift to body afterwards
+    expect(await focusDesc(page), 'focus on the visible view h1').toEqual({ id: expect.any(String), tag: 'H1', body: false, inView: true });
+    await expect(page.locator(RESET)).not.toBeFocused();
+  };
+
+  test('focus fallback, Repair opener gone (sheet closed behind the dialog): the visible view h1, never body or the footer button', async ({ page }) => {
     await A.openApp(page);
     await page.locator('#btn-repair').click();
     await expect(page.locator('#sheet-repair')).toBeVisible();
@@ -306,18 +316,24 @@ test.describe('Footer', () => {
     await expect(page.locator('#dialog-reset')).toBeVisible();
     await page.locator('#sheet-repair').evaluate((d) => d.close());   // the opener now sits in a closed dialog
     await page.locator('#btn-reset-cancel').click();
-    await expect(page.locator('#dialog-reset')).toBeHidden();
-    await expect(page.locator(RESET)).toBeFocused();
+    await expectH1(page);
+  });
 
-    await page.locator('#btn-repair').click();
-    await page.locator('#btn-open-reset').click();
+  test('focus fallback, footer was the opener but its button is now hidden: the visible view h1', async ({ page }) => {
+    await A.openApp(page);
+    await page.locator(RESET).click();
     await expect(page.locator('#dialog-reset')).toBeVisible();
-    await page.locator('#sheet-repair').evaluate((d) => d.close());
     await page.locator(RESET).evaluate((b) => { b.hidden = true; b.style.display = 'none'; });
     await page.locator('#btn-reset-cancel').click();
-    await expect(page.locator('#dialog-reset')).toBeHidden();
-    const f = await page.evaluate(() => { const e = document.activeElement; return { tag: e.tagName, inView: !!e.closest('.view:not([hidden])') }; });
-    expect(f, 'focus on the visible view h1, not body').toEqual({ tag: 'H1', inView: true });
+    await expectH1(page);
+  });
+
+  test('negative control: footer is the opener and still visible -> focus returns to the footer button, not the h1', async ({ page }) => {
+    await A.openApp(page);
+    await page.locator(RESET).click();
+    await expect(page.locator('#dialog-reset')).toBeVisible();
+    await page.locator('#btn-reset-cancel').click();
+    await expect(page.locator(RESET)).toBeFocused();
   });
 
   test('link-to-link boxes at 320 px: no overlap, >= 16 px apart horizontally on the same row', async ({ page }) => {
@@ -333,24 +349,53 @@ test.describe('Footer', () => {
     expect(sameRowPairs, 'at least one adjacent pair shares a row at 320 (the gap check is not vacuous)').toBeGreaterThan(0);
   });
 
-  test('IndexedDB open hangs: clicking the footer button still opens step 1 in < 1.5 s and changes no app state', async ({ page }) => {
-    await page.addInitScript(() => {
-      // every open() returns a request that never fires: the library is "stuck", the reset must not wait for it
-      IDBFactory.prototype.open = function () { return new EventTarget(); };
+  // A read that never completes. `kind` selects which layer hangs: 'open' (connection never opens) or 'tx' (connection opens, every read request never fires).
+  for (const kind of ['open', 'tx']) {
+    test(`IndexedDB ${kind} hangs: clicking the footer button still opens step 1 in < 1.5 s and changes no app state`, async ({ page }) => {
+      await page.addInitScript((k) => {
+        window.__hang = false;
+        const hangReq = () => new EventTarget();                      // a request that never fires success/error
+        if (k === 'open') {
+          IDBFactory.prototype.open = function () { return hangReq(); };
+        } else {
+          // db.js may already hold the connection: make every store method hang instead (count/get/getAll/openCursor/openKeyCursor/index().*)
+          const hangStore = () => new Proxy({}, { get: (_t, prop) => (prop === 'then' ? undefined : (prop === 'index' ? () => hangStore() : () => hangReq())) });
+          const realTx = IDBDatabase.prototype.transaction;
+          IDBDatabase.prototype.transaction = function (...a) {
+            const tx = realTx.apply(this, a);
+            if (!window.__hang) return tx;
+            return new Proxy(tx, { get: (t, prop) => (prop === 'objectStore' ? () => hangStore() : (typeof t[prop] === 'function' ? t[prop].bind(t) : t[prop])) });
+          };
+        }
+      }, kind);
+      await A.openApp(page);
+      if (kind === 'tx') await expect(page.locator('#banner-engine')).toBeHidden({ timeout: A.ENGINE_MS });
+      const state = () => page.evaluate(() => ({ hash: location.hash, views: [...document.querySelectorAll('.view')].map((v) => `${v.id}:${v.hidden}:${v.dataset.state || ''}`), open: [...document.querySelectorAll('dialog')].filter((d) => d.open).map((d) => d.id) }));
+      const before = await state();
+      expect(before.open, 'negative control: nothing open before the click').toEqual([]);
+      await page.evaluate(() => { window.__hang = true; });           // from now on every read hangs (the page has already loaded its library)
+      if (kind === 'tx') {
+        // negative control: the stub really hangs a count read on the live connection (not a no-op)
+        const hung = await page.evaluate(async () => {
+          const db = await new Promise((res) => { const r = indexedDB.open('palette-extractor'); r.onsuccess = () => res(r.result); r.onerror = () => res(null); });
+          if (!db) return 'no-db';
+          const rq = db.transaction('palettes').objectStore('palettes').count();
+          const outcome = await Promise.race([new Promise((res) => { rq.onsuccess = () => res('resolved'); rq.onerror = () => res('error'); }), new Promise((res) => setTimeout(() => res('hung'), 300))]);
+          db.close();
+          return outcome;
+        });
+        expect(hung, 'stubbed count() must never fire').toBe('hung');
+      }
+      const t0 = Date.now();
+      await page.locator(RESET).click();
+      await expect(page.locator('#dialog-reset')).toBeVisible({ timeout: 1500 });
+      expect(Date.now() - t0, 'ms from click to dialog').toBeLessThan(1500);
+      await expect(page.locator('#dialog-reset')).toHaveAttribute('data-step', '1');
+      const after = await state();
+      expect({ ...after, open: [] }).toEqual({ ...before, open: [] });
+      expect(after.open).toEqual(['dialog-reset']);
     });
-    await A.openApp(page);
-    const state = () => page.evaluate(() => ({ hash: location.hash, views: [...document.querySelectorAll('.view')].map((v) => `${v.id}:${v.hidden}:${v.dataset.state || ''}`), open: [...document.querySelectorAll('dialog')].filter((d) => d.open).map((d) => d.id) }));
-    const before = await state();
-    expect(before.open, 'negative control: nothing open before the click').toEqual([]);
-    const t0 = Date.now();
-    await page.locator(RESET).click();
-    await expect(page.locator('#dialog-reset')).toBeVisible({ timeout: 1500 });
-    expect(Date.now() - t0, 'ms from click to dialog').toBeLessThan(1500);
-    await expect(page.locator('#dialog-reset')).toHaveAttribute('data-step', '1');
-    const after = await state();
-    expect({ ...after, open: [] }).toEqual({ ...before, open: [] });
-    expect(after.open).toEqual(['dialog-reset']);
-  });
+  }
 
   test('late delete from the footer: focus is never on body between Delete and the toast, and ends on the footer button', async ({ page }) => {
     await A.openApp(page);
@@ -366,7 +411,7 @@ test.describe('Footer', () => {
     expect(n, 'samples with focus on body').toBe(0);
   });
 
-  test('Settings opener, sheet closed behind the dialog: focus is never body (footer button or the visible h1)', async ({ page }) => {
+  test('Settings opener gone (sheet closed behind the dialog): the visible view h1, never body or the footer button', async ({ page }) => {
     await A.openApp(page);
     await page.locator('#btn-settings').click();
     await expect(page.locator('#sheet-settings')).toBeVisible();
@@ -374,12 +419,7 @@ test.describe('Footer', () => {
     await expect(page.locator('#dialog-reset')).toBeVisible();
     await page.locator('#sheet-settings').evaluate((d) => d.close());
     await page.locator('#btn-reset-cancel').click();
-    await expect(page.locator('#dialog-reset')).toBeHidden();
-    await expect.poll(() => page.evaluate(() => document.activeElement.id), 'focus left the closed dialog').not.toBe('btn-reset-cancel');
-    await page.waitForTimeout(300); // let the close handler's fallback settle (focus must not drift to body afterwards)
-    const f = await page.evaluate(() => { const e = document.activeElement; return { id: e.id, tag: e.tagName, body: e === document.body, inView: !!e.closest('.view:not([hidden])') }; });
-    expect(f.body, JSON.stringify(f)).toBe(false);
-    expect(f.id === 'btn-footer-reset' || (f.tag === 'H1' && f.inView), JSON.stringify(f)).toBe(true);
+    await expectH1(page);
   });
 
   test('axe: start view with the new footer has no violations (light and dark)', async ({ page }) => {
