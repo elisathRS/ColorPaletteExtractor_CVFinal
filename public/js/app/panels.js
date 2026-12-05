@@ -255,10 +255,15 @@ export function initReset() {
   setupDialog(dlg, { backdropClose: false });
   dlg.addEventListener('cancel', (e) => { if (flags.resetting) e.preventDefault(); });   // Esc does nothing while deleting
   dlg.addEventListener('close', () => {                   // runs after setupDialog's focus restore: never leave focus on body
-    if (document.activeElement && document.activeElement !== document.body) return;
-    const footerBtn = document.getElementById('btn-footer-reset');
-    const target = resetCtx.opener === footerBtn && footerBtn?.isConnected ? footerBtn : document.querySelector('.view:not([hidden]) h1');
-    target?.focus();
+    // Check one frame later: at 'close' time focus can still point at a button inside the now-closed dialog or sheet.
+    requestAnimationFrame(() => {
+      const a = document.activeElement;
+      const stranded = !a || a === document.body || !!a.closest('dialog:not([open])') || (a.checkVisibility ? !a.checkVisibility() : false);
+      if (!stranded) return;
+      const footerBtn = document.getElementById('btn-footer-reset');
+      const target = resetCtx.opener === footerBtn && footerBtn?.isConnected ? footerBtn : document.querySelector('.view:not([hidden]) h1');
+      target?.focus();
+    });
   });
   $('btn-reset-cancel').addEventListener('click', () => closeDialog(dlg));
   $('btn-reset-export').addEventListener('click', async () => {
