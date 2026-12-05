@@ -21,62 +21,82 @@
 <main id="page-how" class="page" tabindex="-1">
   <a class="btn btn--secondary page__back" href="/">Back to the app</a>
   <h1>How it works</h1>
-  <p class="page__lede">This app finds the main colors in a photo. Here is what happens, in plain words.</p>
-  <nav class="page__toc" aria-label="On this page">
-    <ol role="list">
-      <li><a href="#what">What this app does</a></li>
-      <li><a href="#privacy">Your photos never leave your device</a></li>
-      <li><a href="#kmeans">How colors are found (k-means)</a></li>
-      <li><a href="#lab">Why “Natural” color matching (Lab)</a></li>
-      <li><a href="#opencv">OpenCV.js and WebAssembly</a></li>
-      <li><a href="#worker">Web Worker</a></li>
-      <li><a href="#indexeddb">IndexedDB: your library</a></li>
-      <li><a href="#recover">When something goes wrong</a></li>
-      <li><a href="#a11y">Accessibility</a></li>
-      <li><a href="#credits">Credits</a></li>
-    </ol>
-  </nav>
+  <p class="page__lede">Follow one photo from the first tap to a saved palette.</p>
+  <p class="page__intro">Choose a photo or take one with your camera, and the app shows its main colors. Each color comes with a HEX code, its RGB numbers and the share of the photo it covers. Save the palette and it waits in a library on this device. Your photo is never sent anywhere: there is no upload and no account. The four parts below do the work.</p>
 
-  <h2 id="what">What this app does</h2>
-  <p>You give it a photo. It finds the main colors and shows each one with its HEX code, its RGB numbers and how much of the photo it covers.</p>
+  <ol class="journey" role="list" aria-label="The journey of one photo">
+    <li class="journey__step"><span class="journey__title">Your photo</span> <span class="journey__text">From a file or the camera, shrunk to 200 pixels.</span></li>
+    <li class="journey__step"><span class="journey__title">OpenCV.js</span> <span class="journey__text">Sorts the pixels into piles of similar color.</span></li>
+    <li class="journey__step"><span class="journey__title">WebAssembly</span> <span class="journey__text">Runs the sorting at high speed without freezing the page.</span></li>
+    <li class="journey__step"><span class="journey__title">IndexedDB</span> <span class="journey__text">Stores each saved palette in this browser, on this device.</span></li>
+  </ol>
 
-  <h2 id="privacy">Your photos never leave your device</h2>
-  <p>All the work happens in your browser. There is no server to send a photo to, no account, and nothing is tracked. The camera takes one photo only when you tap Use camera, then turns off. Your library lives only in this browser on this device.</p>
+  <h2 id="opencv">OpenCV.js: the color finder</h2>
+  <p>OpenCV is a well-known open-source library for computer vision, the field of getting computers to understand images. OpenCV.js 4.13.0 is that same library prepared to run inside a web page.</p>
+  <p>Picture a patient helper with a big table and a box of paint chips. Every photo goes through the same four steps:</p>
+  <ol class="step-list">
+    <li><strong>Shrink the photo.</strong> The picture is scaled down to 200 pixels on its long side. A smaller picture has far fewer pixels to look at, so this is quick. Settings has a “Photo size” choice of 150, 200, 300 or 400.</li>
+    <li id="kmeans"><strong>Sort the pixels into piles.</strong> Every tiny dot of the picture, called a pixel, joins a pile of dots with a similar color. The method is called k-means, and “k” is the number of piles. “Number of colors” sets it: from 2 to 12, and 6 to start.</li>
+    <li><strong>Pick one color per pile and measure it.</strong> Each pile gives one color, the average of its pixels. The app writes it as a HEX code and RGB numbers, works out what percent of the photo the pile covers, and lists the biggest piles first.</li>
+    <li><strong>Try more than once.</strong> The first guess for the piles is random, so one run can end a little differently from the next. “Accuracy” repeats the sorting 1, 3 or 5 times and keeps the best result. The default is Balanced, with 3 tries.</li>
+  </ol>
+  <p>If a photo has fewer distinct colors than you asked for, the app shows the colors that exist and tells you.</p>
+  <h3 id="lab">Why “Natural” color matching</h3>
+  <p>To decide whether two pixels are alike, the app measures the distance between their colors. Plain RGB distance, which mixes red, green and blue, often disagrees with what the eye sees. “Natural” matching, the default, first converts colors to Lab, a color system built so that equal distances look about equally different to people. Palettes come out closer to what you would pick by eye. “Simple” skips the conversion and uses RGB, which is a little faster.</p>
 
-  <h2 id="kmeans">How colors are found (k-means)</h2>
-  <p>Imagine sorting every pixel into piles of similar color, then picking one color to stand for each pile. K-means is the method that does that sorting. You choose how many piles you want (the “number of colors”). Results can differ a little each run because the first guess is random. “Accuracy” makes the app try several times and keep the best result. The photo is shrunk first (200 pixels on the long side by default) so it is fast.</p>
+  <h2 id="wasm">WebAssembly: the speed boost</h2>
+  <p>Browsers run JavaScript, which is flexible but slow at heavy number work. WebAssembly is a compact program format that a browser can run at close to desktop speed. OpenCV.js is OpenCV converted into that format, so the page needs no server to do the work.</p>
+  <p>The converted engine is large, about 11 MB. The first visit downloads it and shows “Preparing color engine…” while you wait. After that, the browser holds on to the file, so later visits start sooner. If the engine hasn’t started after 30 seconds, the app says so and offers Try again.</p>
+  <h3 id="worker">Why the page stays smooth</h3>
+  <p>Sorting pixels is heavy work. If the page did it by itself, buttons would stop responding until it finished. Instead the work runs in a Web Worker, a separate background thread, so you can keep scrolling and tapping. If it takes longer than about 20 seconds, the app stops it, tells you, and offers Try again.</p>
+  <h3 id="memory">Cleaning up as it goes</h3>
+  <p>WebAssembly gets its own block of memory, and the browser can’t tidy that block on its own. So the app deletes every temporary image it makes as soon as it is done with it. The automated tests extract palettes many times in a row and check that memory use stays flat.</p>
 
-  <h2 id="lab">Why “Natural” color matching (Lab)</h2>
-  <p>Plain RGB distance does not match how people see color. Lab is a color space where distance is closer to what people see, so palettes look more natural. “Simple” matching uses RGB and is a little faster.</p>
-
-  <h2 id="opencv">OpenCV.js and WebAssembly</h2>
-  <p>OpenCV is a well-known computer vision library. OpenCV.js 4.13.0 is that library compiled to WebAssembly, a compact program format that browsers run at near-native speed. That is how a web page can do this work without a server. The first start downloads about 11 MB. After that, the browser keeps it.</p>
-
-  <h2 id="worker">Web Worker</h2>
-  <p>The color work runs in a separate background thread (a Web Worker), so the page stays smooth while it works. If it takes more than 20 seconds, the app stops it and tells you.</p>
-
-  <h2 id="indexeddb">IndexedDB: your library</h2>
-  <p>Saved palettes are stored in the browser’s own database (IndexedDB), only on this device. They stay after a refresh or restart. They are removed if you clear site data or use a private window. Export makes a backup file. Import brings it back.</p>
+  <h2 id="indexeddb">IndexedDB: your palette library</h2>
+  <p>IndexedDB is a database built into every modern browser. A website can use it to keep data on your device, in a space other websites can’t open. Saved palettes stay there after you refresh the page, close the tab or restart the computer.</p>
+  <p>For each palette the app saves its colors (HEX, RGB and share), a small preview picture, its name, its date and whether it is a favorite. Your settings are saved too. The original photo is not kept.</p>
+  <aside class="callout" id="privacy" aria-labelledby="privacy-title">
+    <h3 id="privacy-title">What this means for you</h3>
+    <ul role="list">
+      <li><strong>Private.</strong> There is no server, no account and no tracking. The camera takes one photo when you tap Use camera, then turns off.</li>
+      <li><strong>Tied to this browser.</strong> A library saved in one browser doesn’t appear in another browser or on another device.</li>
+      <li><strong>Yours to clear.</strong> Clearing site data, using a private window or choosing Reset app data removes the library.</li>
+      <li><strong>Easy to back up.</strong> Export saves a backup file, without the preview pictures. Import adds the palettes from a backup file.</li>
+    </ul>
+  </aside>
+  <h3 id="updates">Updates and a fresh start</h3>
+  <p>The library has a version number. When an update changes how data is stored, the browser upgrades the library the next time the page opens. A tab of the app that is still open on the old version can block that upgrade. The app then asks you to close other tabs, and the upgrade finishes by itself once they are closed.</p>
+  <p>Reset app data deletes every saved palette, preview and setting from this browser. Find it in Repair or in Settings. It asks twice and offers Export first, because it can’t be undone.</p>
 
   <h2 id="recover">When something goes wrong</h2>
   <p><strong>If something is stuck or looks wrong, try these steps in order.</strong></p>
-  <ol>
+  <ol class="step-list">
     <li><strong>Wait a moment.</strong> The first start downloads about 11 MB, which can take a while on a slow connection. After 30 seconds the app tells you if it didn’t start.</li>
     <li><strong>Try again.</strong> Use the Try again button, or open Repair and choose Restart engine. Your saved palettes are not touched.</li>
     <li><strong>Reload the page.</strong> This always clears a stuck color engine. Your library stays.</li>
     <li><strong>Close other tabs of this app.</strong> An older tab can block an update. Then reload.</li>
     <li><strong>Export your library</strong> from Repair. This makes a backup file.</li>
-    <li><strong>Reset the library</strong> in Repair. This deletes all saved palettes in this browser, so export first.</li>
+    <li><strong>Reset app data</strong> in Repair or Settings. This deletes all saved palettes and settings in this browser, so export first.</li>
     <li><strong>Still stuck?</strong> Advanced: in Chrome press F12, open the Application tab, choose Storage, tick IndexedDB and select Clear site data. This deletes all saved palettes for this site. Export first if you can.</li>
   </ol>
   <p>Your library lives only in this browser on this device. No copy exists on a server.</p>
-  <p><a href="/">Open the app</a> and choose Repair (the wrench button at the top) to restart the engine, export or reset.</p>
+  <p><a href="/">Open the app</a> and choose Repair (the wrench button at the top) to restart the engine, export your library or reset app data.</p>
+
+  <h2 id="where">Where it runs</h2>
+  <p>The app is a small set of ordinary files published on Netlify. Netlify only hands those files to your browser. It never sees your photos, because all the color work happens on your device. The site sets strict security rules and loads nothing from other companies’ servers while you use it.</p>
 
   <h2 id="a11y">Accessibility</h2>
   <p>The app works with a keyboard and with screen readers. It respects your reduced motion, reduced transparency and contrast settings. Every color is shown as text (HEX, RGB and percent), never by color alone.</p>
 
   <h2 id="credits">Credits</h2>
-  <p>Links to the tools and guides behind this app are on the <a href="/resources.html">Resources</a> page.</p>
+  <p>Links to the tools and guides behind this app are on the <a href="/resources.html">Resources page</a>.</p>
+
+  <nav class="link-cards" aria-label="Where to next">
+    <ul role="list">
+      <li><a class="link-card" href="/"><span class="link-card__title">Open the app</span> <span class="link-card__desc">Choose a photo and find its colors.</span></a></li>
+      <li><a class="link-card" href="/resources.html"><span class="link-card__title">Resources</span> <span class="link-card__desc">Tools, guides and documentation behind this app.</span></a></li>
+    </ul>
+  </nav>
 </main>
 </body>
 </html>
