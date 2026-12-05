@@ -375,7 +375,7 @@ async function initDb() {
     if (store.get().view === 'library' || store.get().library.status !== 'ready') library.loadLibrary();
   } catch (e) {
     console.warn('library open failed', e);
-    if (store.get().db.status !== 'outdated') store.set({ db: { status: dbStatusFor(e), message: e?.message } });
+    if (store.get().db.status !== 'outdated') store.set({ db: dbErrorState(e) });
     store.set({ library: { ...store.get().library, status: 'error', items: [], total: 0 } });
   }
 }

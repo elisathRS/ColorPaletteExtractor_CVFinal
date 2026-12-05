@@ -11,12 +11,20 @@ export function dbStatusFor(err) {
   }
 }
 
+/** Full db state for a storage failure: status plus the code and cause shown in Repair -> Copy details. */
+export function dbErrorState(err) {
+  return {
+    status: dbStatusFor(err), message: err?.message,
+    code: err?.code, causeName: err?.cause?.name, causeMessage: err?.cause?.message,
+  };
+}
+
 /** Run a storage call with a timeout. On a VERSION error (another tab upgraded) the banner switches to Reload. */
 export async function dbCall(fn, ms, code = 'DB_TIMEOUT') {
   try {
     return await withTimeout(fn(), ms, code);
   } catch (e) {
-    if (e?.code === 'VERSION') store.set({ db: { status: dbStatusFor(e), message: e.message } });
+    if (e?.code === 'VERSION') store.set({ db: dbErrorState(e) });
     throw e;
   }
 }

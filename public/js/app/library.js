@@ -52,7 +52,7 @@ export async function loadLibrary({ append = false } = {}) {
     setLib({ status: 'ready', items: append ? [...cur.items, ...added] : added, total });
   } catch (e) {
     console.warn('library load failed', e);
-    if (store.get().db.status === 'ready' && e?.code !== 'VERSION') store.set({ db: { status: 'failed', message: e.message } });
+    if (store.get().db.status === 'ready' && e?.code !== 'VERSION') store.set({ db: { ...dbErrorState(e), status: 'failed' } });
     setLib({ status: 'error', items: [], total: 0 });
   }
 }
