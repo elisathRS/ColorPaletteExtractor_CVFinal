@@ -566,7 +566,7 @@ img, video, canvas { max-width: 100%; display: block; }
 .footer__links { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
 .footer a { display: inline-flex; align-items: center; min-height: 44px; }
 /* Reset app data: a real <button> that reads like a footer link, in danger color. Solid text on --bg, no glass, no chrome.
-   --danger on --bg: light #c4271d on #f2f2f7 = 5.15:1, dark #ff6961 on #000 = 7.45:1. The label ("Reset app data…") carries the meaning, not color alone.
+   --danger on --bg: light #c4271d on #f2f2f7 = 5.15:1, dark #ff6961 on #000 = 7.45:1. The label ("Reset app data") carries the meaning, not color alone.
    Footer links ("How it works", "Resources", "Source code"): all --accent on --bg, 4.85:1 light, 7.57:1 dark. The 4.85 headroom is thin: keep it as a constraint on --bg.
    Separation from the links: footer gap is at least 24 px in a row and at least 16 px when .footer__actions wraps (no indent when wrapped). */
 .footer__actions { display: flex; align-items: center; }

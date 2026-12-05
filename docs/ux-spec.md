@@ -62,14 +62,15 @@ the Back button (`#/extract`, `#/library`, `#/palette/<id>`, `#/camera`). No ser
   - Labels: icon + text at 601 px and wider; icon-only below 601 px, with the same accessible name (`aria-label`) and a 44 × 44 px target.
   - The toolbar stays visible in the camera view too (Cancel and Esc are not the only way out).
 - **Footer** (`#footer`): privacy line, then the link row `.footer__links` in this order: **How it works** (`how-it-works.html`) · **Resources** (`resources.html`) ·
-  **Source code** (the GitHub repository), then, in its own wrapper `.footer__actions` after the link row. It shares the row with the links when it fits and drops to its own row when the footer wraps. It is never inside `.footer__links` and has no "·". Separation from the nearest link: at least 24 px in a row, at least 16 px when wrapped,
-  the button **Reset app data** (`#btn-footer-reset`). By owner request the footer label has no ellipsis; it still opens the two-step confirmation (3.7).
+  **Source code** (the GitHub repository). Then, after the link row and in its own wrapper `.footer__actions`, the button **Reset app data** (`#btn-footer-reset`).
+  It shares the row with the links when it fits and drops to its own row when the footer wraps. It is never inside `.footer__links` and has no "·". Spacing from the nearest link:
+  at least 24 px in a row, at least 16 px when wrapped. By owner request the footer label has no ellipsis; it still opens the two-step confirmation (3.7).
   The Settings and Repair buttons keep "Reset app data…".
   - Labels are the visible text and the accessible name. No `aria-label` (so the visible label is the name, WCAG 2.5.3). The link is "Source code", not "GitHub" or "Code".
   - **Source code opens in the same tab**: no `target`, `rel="noopener"`. (Decision: it is a normal link, the back button returns to the app, and the library is in
     IndexedDB so nothing is lost. No "opens in a new tab" text needed.)
-  - **`#btn-footer-reset` has no `aria-haspopup="dialog"`: decision is NO**, same as `#btn-settings-reset-data` and `#btn-open-reset`. The trailing "…" in the label already
-    says more will be asked. It is a `<button type="button">`, link-styled, text in `--danger`. It never deletes by itself, it only opens `#dialog-reset` step 1.
+  - **`#btn-footer-reset` has no `aria-haspopup="dialog"`: decision is NO**, same as `#btn-settings-reset-data` and `#btn-open-reset`. The footer label has no "…" (owner request), so the dialog
+    title "Reset app data?" and the Export first / Continue / Cancel step carry the warning. It is a `<button type="button">`, link-styled, text in `--danger`. It never deletes by itself, it only opens `#dialog-reset` step 1.
   - Footer a11y numbers: see 6.1a.
 - **Camera** is a full-screen view, not a sheet (HIG: sheets are for simple tasks).
 - **Sheets** are `<dialog>`: Settings and Repair. Small confirmations (rename, reset) are `<dialog>` alerts.
@@ -437,7 +438,7 @@ Everything works without a pointer. Tab order follows reading order; no positive
 | Spacing | Gap between `#btn-footer-reset` and the nearest footer link is at least 24 px when in the same row and at least 16 px (`--space-4`) when wrapped to its own row, measured box to box. They never overlap |
 | Contrast | Text at least 4.5:1 against the page background in light (`--danger` #c4271d on #f2f2f7 = 5.15:1) and dark (#ff6961 on #000 = 7.45:1), also with `prefers-contrast: more`. Link text at least 4.5:1 too. No glass behind the footer text |
 | Focus | Visible ring, at least 2 px, `--focus-ring`, 3:1 against the footer background, not clipped (offset) |
-| Not color only | The button says "Reset", ends in "…", and is underlined like the links, so red is not the only cue. The underline is 2 px thick under `prefers-contrast: more` (testable via computed `text-decoration-thickness`). In forced colors it uses system colors and keeps its text and underline |
+| Not color only | The button says "Reset app data" and is underlined like the links, so red is not the only cue. The underline is 2 px thick under `prefers-contrast: more` (testable via computed `text-decoration-thickness`). In forced colors it uses system colors and keeps its text and underline |
 | Tab order | `#skip-link` … → "How it works" → "Resources" → "Source code" → `#btn-footer-reset` |
 
 Shortcuts: Ctrl/⌘+Z undoes the last delete while the toast is visible. No other single-key shortcuts (avoids 2.1.4 conflicts). Esc closes sheets and the camera.
