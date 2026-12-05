@@ -231,3 +231,4 @@ The format and the reviewer pairings are in the `peer-review-protocol` skill (`.
 | 221 | 2026-12-05 | Atlas → Forge, Sable | dispatch | Forge reviews Ledger's storage hardening (timeouts, 3-attempt open, trace); Sable re-reviews §4.2 round 2 | – | – |
 | 222 | 2026-12-05 | Loom → Atlas | hand-off | Round 2 Safari note: block moved last in section 6, `#repair-safari.callout`, sheet lists `step-list`, hidden derived via `dbBannerState()` | 42/42 (how-it-works, repair-diagnostics, a11y); unit 29/29 | – |
 | 223 | 2026-12-05 | Atlas → Loom | dispatch | Add Ledger's `getOpenTrace()` and `probeStorage()` output to Repair → Copy details | – | Diagnostics for the owner's Safari retest. |
+| 224 | 2026-12-05 | Sable → Atlas | review | ux-spec §4.2 (Wren), round 2 | APPROVE WITH NITS | All round-1 findings fixed and consistent with the sheet CSS. Nit (Sable's own CSS): title `strong` renders at 700; add `font-weight: inherit`. Routed to Sable. |
