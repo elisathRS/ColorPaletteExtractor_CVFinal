@@ -38,9 +38,9 @@ still works; all changes are additive (see section 6).
 | Disclosure | `details.disclosure` | `summary`, `__body` | – | – | `#repair-details`; summary is 44 px with a chevron |
 | Layout | `.app-main`, `.view`, `.view__header`, `.view__subtitle` | – | – | – | `<main id="main">`; hide inactive views with `hidden` |
 | Footer | `footer.footer` (`#footer`) | `__links` | – | – | Privacy line + links, 44 px link targets |
-| Content page | `main.page` | `__lede`, `__back`, `__toc` | – | – | `how-it-works.html`, `resources.html`; plain `h1`, `h2`, `p`, `ul`, `ol`, `code`, `a`. `nav.page__toc` holds an in-page contents list |
+| Content page | `main.page` (`main.page.page--links` on `resources.html`) | `__lede`, `__back`, `__toc` | – | – | `how-it-works.html`, `resources.html`; plain `h1`, `h2`, `p`, `ul`, `ol`, `code`, `a`. `nav.page__toc` holds an in-page contents list |
 | Link cards | `nav.link-cards > ul[role=list] > li > a.link-card` | `__title`, `__desc` | hover (2 px `--accent` ring) | – | `resources.html` "Start here". Solid `--surface-solid`, `--radius-md`, `--hairline` ring, min 44 px, grid `minmax(240px,1fr)` (1 column when narrower). Title `--accent` semibold, desc `--text-secondary`. Focus: 3 px `--focus-ring`. `aria-label` on the `nav`. No `.glass` |
-| Link group | `section.link-group[aria-labelledby] > h2[id] + ul.link-list[role=list]` | `.link-list__item`, `.link-list__desc` | – | – | Solid card like `.page__toc`. Each item: link + muted block description (`--text-secondary`, `--text-md`), item min 44 px. Lists need explicit `role="list"` |
+| Link group | `section.link-group[aria-labelledby] > h2[id] + ul.link-list[role=list]` | `.link-list__item`, `.link-list__desc` | – | – | Solid card like `.page__toc`. Each item: link + muted block description (`--text-secondary`, `--text-md`), the link itself is `inline-flex`, min 44 px tall; link and description text wrap with `overflow-wrap: anywhere` (320 px / 200 % zoom). Lists need explicit `role="list"` |
 | Links page | `main.page.page--links` | – | – | – | Modifier widens `.page` to 56rem; `.page` itself unchanged (`how-it-works.html`). Reduced motion: transitions off globally. Increase contrast: 2 px `currentColor` ring. Forced colors: 1 px `CanvasText` border, hover `Highlight` |
 | Utilities | `.glass` | – | – | – | Only on chrome. Glass text uses `--text-primary` only |
 
@@ -159,7 +159,8 @@ Internal helper tokens (not frozen, may change): `--hairline` (decorative edges 
 | `#btn-reset-confirm` | `.btn.btn--destructive.btn--filled` (step 2) |
 | `#btn-reset-cancel` | `.btn.btn--plain` |
 | `#footer` | `footer.footer` (+ `__links`) |
-| `#page-how`, `#page-resources` | `main.page` (+ `nav.page__toc`) |
+| `#page-how` | `main.page` (+ `nav.page__toc`) |
+| `#page-resources` | `main.page.page--links` (+ `nav.link-cards`, `section.link-group`) |
 
 ### 6.2 Changes since round 1 (all additive, no renames)
 New: `.btn--saved`, `.btn[aria-pressed]`, `.btn[aria-busy]`, `.btn__label`, `.webcam__message`, `.webcam__message-title`, `.swatch__copy-rgb`,
