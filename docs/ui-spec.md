@@ -39,6 +39,9 @@ still works; all changes are additive (see section 6).
 | Layout | `.app-main`, `.view`, `.view__header`, `.view__subtitle` | – | – | – | `<main id="main">`; hide inactive views with `hidden` |
 | Footer | `footer.footer` (`#footer`) | `__links` | – | – | Privacy line + links, 44 px link targets |
 | Content page | `main.page` | `__lede`, `__back`, `__toc` | – | – | `how-it-works.html`, `resources.html`; plain `h1`, `h2`, `p`, `ul`, `ol`, `code`, `a`. `nav.page__toc` holds an in-page contents list |
+| Link cards | `nav.link-cards > ul[role=list] > li > a.link-card` | `__title`, `__desc` | hover (2 px `--accent` ring) | – | `resources.html` "Start here". Solid `--surface-solid`, `--radius-md`, `--hairline` ring, min 44 px, grid `minmax(240px,1fr)` (1 column when narrower). Title `--accent` semibold, desc `--text-secondary`. Focus: 3 px `--focus-ring`. `aria-label` on the `nav`. No `.glass` |
+| Link group | `section.link-group[aria-labelledby] > h2[id] + ul.link-list[role=list]` | `.link-list__item`, `.link-list__desc` | – | – | Solid card like `.page__toc`. Each item: link + muted block description (`--text-secondary`, `--text-md`), item min 44 px. Lists need explicit `role="list"` |
+| Links page | `main.page.page--links` | – | – | – | Modifier widens `.page` to 56rem; `.page` itself unchanged (`how-it-works.html`). Reduced motion: transitions off globally. Increase contrast: 2 px `currentColor` ring. Forced colors: 1 px `CanvasText` border, hover `Highlight` |
 | Utilities | `.glass` | – | – | – | Only on chrome. Glass text uses `--text-primary` only |
 
 Note on lists: `list-style: none` makes Safari/VoiceOver drop the list role. Every `ul.palette` and `ul.library-grid` (and `.page__toc ul`) needs an explicit `role="list"`.

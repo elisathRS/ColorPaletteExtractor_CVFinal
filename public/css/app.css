@@ -511,6 +511,26 @@ img, video, canvas { max-width: 100%; display: block; }
 .page__toc { padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--surface-solid); box-shadow: 0 0 0 1px var(--hairline); }
 .page__toc ul, .page__toc ol { list-style: none; padding: 0; }
 .page__toc a { display: flex; align-items: center; min-height: 44px; }
+/* Resources layout (resources.html only; .page stays as is for how-it-works.html). Content surfaces: solid + hairline, never .glass. */
+.page--links { max-width: min(100%, 56rem); gap: var(--space-4); }
+.page--links .link-cards ul { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); }
+.page--links .link-cards li { font-size: var(--text-md); }
+.link-card {
+  display: grid; gap: var(--space-1); align-content: center; min-height: 44px; height: 100%; padding: var(--space-4);
+  border-radius: var(--radius-md); background: var(--surface-solid); box-shadow: 0 0 0 1px var(--hairline);
+  text-decoration: none; transition: box-shadow var(--dur-fast) var(--ease-standard), background-color var(--dur-fast) var(--ease-standard);
+}
+.link-card__title { font-size: var(--text-lg); font-weight: var(--weight-semibold); color: var(--accent); }
+.link-card__desc { font-size: var(--text-md); line-height: 1.4; color: var(--text-secondary); }
+.link-card:hover { box-shadow: 0 0 0 2px var(--accent); }
+.link-card:hover .link-card__title { text-decoration: underline; text-underline-offset: 2px; }
+.link-card:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.page--links .link-group { display: grid; gap: var(--space-2); padding: var(--space-4) var(--space-5) var(--space-3); border-radius: var(--radius-md); background: var(--surface-solid); box-shadow: 0 0 0 1px var(--hairline); }
+.page--links .link-group h2 { margin: 0; font-size: var(--text-xl); }
+.page--links .link-list { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--space-1); }
+.link-list__item { display: grid; align-content: center; min-height: 44px; padding-block: var(--space-1); }
+.link-list__item a { justify-self: start; font-size: var(--text-lg); }
+.link-list__desc { display: block; font-size: var(--text-md); line-height: 1.4; color: var(--text-secondary); }
 .footer {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-6);
   max-width: var(--content-max); margin: 0 auto; padding: var(--space-4) var(--space-4) var(--space-8); font-size: var(--text-sm); color: var(--text-secondary);
@@ -555,13 +575,15 @@ img, video, canvas { max-width: 100%; display: block; }
 }
 @media (prefers-contrast: more) {
   .btn--secondary, .btn--destructive, .select, .input, .stepper, .segmented { border-width: 2px; }
-  .swatch, .library-tile, .photo-preview, .webcam, .palette-strip, .banner, .progress, .empty-state, .dialog, .page__toc { box-shadow: 0 0 0 2px currentColor; }
+  .swatch, .library-tile, .photo-preview, .webcam, .palette-strip, .banner, .progress, .empty-state, .dialog, .page__toc, .link-card, .link-group { box-shadow: 0 0 0 2px currentColor; }
+  .link-card:hover { box-shadow: 0 0 0 3px currentColor; }
   .drop-zone { border-color: currentColor; }
   .toast--error { box-shadow: inset 0 0 0 2px var(--danger); }
   .btn.glass.webcam__capture { background: #000; border-color: #fff; }
 }
 @media (forced-colors: active) {
-  .glass, .progress, .empty-state, .drop-zone, .library-tile, .swatch, .photo-preview, .webcam, .dialog, .page__toc { border: 1px solid CanvasText; box-shadow: none; }
+  .glass, .progress, .empty-state, .drop-zone, .library-tile, .swatch, .photo-preview, .webcam, .dialog, .page__toc, .link-card, .link-group { border: 1px solid CanvasText; box-shadow: none; }
+  .link-card:hover { border-color: Highlight; box-shadow: none; }
   /* Banner: keep the 6 px status bar (do not reset border-inline-start); only the other three sides become 1 px system-color lines. */
   .banner { border-block: 1px solid CanvasText; border-inline-end: 1px solid CanvasText; border-inline-start: 6px solid Highlight; box-shadow: none; }
   .banner--warn, .banner--error { border-inline-start-color: CanvasText; }

@@ -18,62 +18,102 @@
     <a class="toolbar__tab" href="/resources.html" aria-current="page">Resources</a>
   </nav>
 </header>
-<main id="page-resources" class="page" tabindex="-1">
+<main id="page-resources" class="page page--links" tabindex="-1">
   <a class="btn btn--secondary page__back" href="/">Back to the app</a>
   <h1>Resources</h1>
   <p class="page__lede">These links open other websites. This app doesn’t send them anything.</p>
 
-  <h2 id="opencv">OpenCV.js 4.13.0</h2>
-  <ul role="list">
-    <li><a href="https://docs.opencv.org/4.13.0/d5/d10/tutorial_js_root.html" rel="noopener">OpenCV.js tutorials</a>: the official guide to OpenCV in the browser.</li>
-    <li><a href="https://docs.opencv.org/4.13.0/d0/d84/tutorial_js_usage.html" rel="noopener">Using OpenCV.js</a>: how to load and call it.</li>
-    <li><a href="https://docs.opencv.org/4.13.0/opencv.js" rel="noopener">Hosted opencv.js 4.13.0 build</a>: the file this app ships with (vendored, so the app never loads it from here).</li>
-  </ul>
+  <nav class="link-cards" aria-label="Start here">
+    <ul role="list">
+      <li><a class="link-card" href="https://cvfinal-doc-scanner.netlify.app/guide/" rel="noopener"><span class="link-card__title">Course project guide</span> <span class="link-card__desc">The step-by-step guide this project followed.</span></a></li>
+      <li><a class="link-card" href="https://github.com/elisathRS/ColorPaletteExtractor_CVFinal" rel="noopener"><span class="link-card__title">Source code on GitHub</span> <span class="link-card__desc">All the code and notes in one repository.</span></a></li>
+      <li><a class="link-card" href="/how-it-works.html"><span class="link-card__title">How it works</span> <span class="link-card__desc">A plain-language tour of what happens to your photo.</span></a></li>
+    </ul>
+  </nav>
 
-  <h2 id="kmeans">K-means</h2>
-  <ul role="list">
-    <li><a href="https://docs.opencv.org/4.13.0/d1/d5c/tutorial_py_kmeans_opencv.html" rel="noopener">K-Means clustering in OpenCV</a>: the tutorial for the method used here.</li>
-    <li><a href="https://docs.opencv.org/4.13.0/de/d4d/tutorial_py_kmeans_understanding.html" rel="noopener">Understanding K-Means clustering</a>: the idea behind it, step by step.</li>
-  </ul>
+  <section class="link-group" aria-labelledby="project">
+    <h2 id="project">This project</h2>
+    <ul class="link-list" role="list">
+      <li class="link-list__item"><a href="https://github.com/elisathRS/ColorPaletteExtractor_CVFinal/blob/main/docs/00-architecture.md" rel="noopener">Architecture guide</a> <span class="link-list__desc">How the layers, the worker messages and the save flow fit together.</span></li>
+      <li class="link-list__item"><a href="https://github.com/elisathRS/ColorPaletteExtractor_CVFinal/blob/main/docs/01-opencvjs-api-and-loading.md" rel="noopener">OpenCV.js API and loading</a> <span class="link-list__desc">How the engine is loaded and which calls the palette pipeline makes.</span></li>
+      <li class="link-list__item"><a href="https://github.com/elisathRS/ColorPaletteExtractor_CVFinal/blob/main/docs/02-webassembly-memory-and-workers.md" rel="noopener">WebAssembly memory and workers</a> <span class="link-list__desc">Why every image buffer is cleaned up and how the worker is kept healthy.</span></li>
+      <li class="link-list__item"><a href="https://github.com/elisathRS/ColorPaletteExtractor_CVFinal/blob/main/docs/03-indexeddb-storage.md" rel="noopener">IndexedDB storage</a> <span class="link-list__desc">The library's database layout, saving rules and storage limits.</span></li>
+      <li class="link-list__item"><a href="https://github.com/elisathRS/ColorPaletteExtractor_CVFinal/blob/main/docs/04-netlify-deployment.md" rel="noopener">Netlify deployment</a> <span class="link-list__desc">How the site is published and which headers it sends.</span></li>
+      <li class="link-list__item"><a href="https://github.com/elisathRS/ColorPaletteExtractor_CVFinal/blob/main/docs/05-troubleshooting-hangs-devtools.md" rel="noopener">Troubleshooting hangs with DevTools</a> <span class="link-list__desc">Steps to find and fix a stuck page or a full library.</span></li>
+      <li class="link-list__item"><a href="https://github.com/elisathRS/ColorPaletteExtractor_CVFinal/blob/main/docs/ux-spec.md" rel="noopener">UX spec</a> <span class="link-list__desc">Every screen, state and message the app shows.</span></li>
+      <li class="link-list__item"><a href="https://github.com/elisathRS/ColorPaletteExtractor_CVFinal/blob/main/docs/ui-spec.md" rel="noopener">UI spec</a> <span class="link-list__desc">The visual rules, components and spacing used on each screen.</span></li>
+      <li class="link-list__item"><a href="https://github.com/elisathRS/ColorPaletteExtractor_CVFinal/blob/main/docs/color-rules.md" rel="noopener">Color rules</a> <span class="link-list__desc">How colors are converted, named and checked for readable labels.</span></li>
+      <li class="link-list__item"><a href="https://github.com/elisathRS/ColorPaletteExtractor_CVFinal/blob/main/docs/expert-roster.md" rel="noopener">Expert roster</a> <span class="link-list__desc">Who built which part of the project and in what order.</span></li>
+      <li class="link-list__item"><a href="https://github.com/elisathRS/ColorPaletteExtractor_CVFinal/blob/main/docs/agent-brains.md" rel="noopener">Agent brains</a> <span class="link-list__desc">The role and working style given to each team member.</span></li>
+      <li class="link-list__item"><a href="https://github.com/elisathRS/ColorPaletteExtractor_CVFinal/blob/main/docs/handoff-log.md" rel="noopener">Hand-off log</a> <span class="link-list__desc">A record of tasks passed between team members and their reviews.</span></li>
+      <li class="link-list__item"><a href="https://github.com/elisathRS/ColorPaletteExtractor_CVFinal/tree/main/docs" rel="noopener">All project docs (docs folder)</a> <span class="link-list__desc">Browse every written note in one place.</span></li>
+    </ul>
+  </section>
 
-  <h2 id="web">Web platform</h2>
-  <ul role="list">
-    <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Using_web_workers" rel="noopener">Using Web Workers (MDN)</a>: background threads in the browser.</li>
-    <li><a href="https://developer.mozilla.org/en-US/docs/WebAssembly" rel="noopener">WebAssembly (MDN)</a>: the program format OpenCV.js runs on.</li>
-    <li><a href="https://webassembly.org/" rel="noopener">webassembly.org</a>: the WebAssembly project home.</li>
-    <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/IndexedDB_API/Using_IndexedDB" rel="noopener">Using IndexedDB (MDN)</a>: the browser database that keeps your library.</li>
-    <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Storage_API" rel="noopener">Storage API (MDN)</a>: how much space the browser gives a site.</li>
-    <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria" rel="noopener">Storage quotas and eviction criteria (MDN)</a>: when a browser may remove saved data.</li>
-    <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia" rel="noopener">MediaDevices.getUserMedia() (MDN)</a>: how the camera is opened.</li>
-    <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Window/createImageBitmap" rel="noopener">createImageBitmap() (MDN)</a>: how photos are decoded.</li>
-    <li><a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/CSP" rel="noopener">Content Security Policy (MDN)</a>: the page rules that keep the app safe.</li>
-  </ul>
+  <section class="link-group" aria-labelledby="opencv">
+    <h2 id="opencv">OpenCV.js and k-means</h2>
+    <ul class="link-list" role="list">
+      <li class="link-list__item"><a href="https://docs.opencv.org/4.13.0/d5/d10/tutorial_js_root.html" rel="noopener">OpenCV.js tutorials</a> <span class="link-list__desc">The official guide to using OpenCV in the browser.</span></li>
+      <li class="link-list__item"><a href="https://docs.opencv.org/4.13.0/d0/d84/tutorial_js_usage.html" rel="noopener">Using OpenCV.js</a> <span class="link-list__desc">How to load the library and call its functions.</span></li>
+      <li class="link-list__item"><a href="https://docs.opencv.org/4.13.0/opencv.js" rel="noopener">Hosted opencv.js 4.13.0 build</a> <span class="link-list__desc">The file this app ships with (vendored, so the app never loads it from here).</span></li>
+      <li class="link-list__item"><a href="https://docs.opencv.org/4.13.0/db/d64/tutorial_js_colorspaces.html" rel="noopener">Changing colour spaces</a> <span class="link-list__desc">How to convert an image between RGB and other spaces such as Lab.</span></li>
+      <li class="link-list__item"><a href="https://docs.opencv.org/4.13.0/d1/d5c/tutorial_py_kmeans_opencv.html" rel="noopener">K-Means clustering in OpenCV</a> <span class="link-list__desc">The tutorial for the method that picks the palette.</span></li>
+      <li class="link-list__item"><a href="https://docs.opencv.org/4.13.0/de/d4d/tutorial_py_kmeans_understanding.html" rel="noopener">Understanding K-Means clustering</a> <span class="link-list__desc">The idea behind grouping colors, step by step.</span></li>
+    </ul>
+  </section>
 
-  <h2 id="hosting">Hosting and tools</h2>
-  <ul role="list">
-    <li><a href="https://docs.netlify.com/manage/routing/headers/" rel="noopener">Netlify custom headers and the _headers file</a>: how the security rules are set.</li>
-    <li><a href="https://developer.chrome.com/docs/devtools/storage/indexeddb" rel="noopener">Chrome DevTools: view and change IndexedDB data</a>: inspect the library.</li>
-    <li><a href="https://playwright.dev/" rel="noopener">Playwright</a>: the tool that runs the browser tests.</li>
-  </ul>
+  <section class="link-group" aria-labelledby="wasm">
+    <h2 id="wasm">WebAssembly and Web Workers</h2>
+    <ul class="link-list" role="list">
+      <li class="link-list__item"><a href="https://developer.mozilla.org/en-US/docs/WebAssembly" rel="noopener">WebAssembly (MDN)</a> <span class="link-list__desc">The program format OpenCV.js runs on.</span></li>
+      <li class="link-list__item"><a href="https://webassembly.org/" rel="noopener">webassembly.org</a> <span class="link-list__desc">The home page of the WebAssembly project.</span></li>
+      <li class="link-list__item"><a href="https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Using_web_workers" rel="noopener">Using Web Workers (MDN)</a> <span class="link-list__desc">How to run heavy work on a background thread so the page stays smooth.</span></li>
+    </ul>
+  </section>
 
-  <h2 id="design">Design and accessibility</h2>
-  <ul role="list">
-    <li><a href="https://developer.apple.com/design/human-interface-guidelines/" rel="noopener">Apple Human Interface Guidelines</a>: the design guidance behind the look and feel.</li>
-    <li><a href="https://www.w3.org/TR/WCAG22/" rel="noopener">Web Content Accessibility Guidelines (WCAG) 2.2</a>: the accessibility standard this app follows.</li>
-  </ul>
+  <section class="link-group" aria-labelledby="photos">
+    <h2 id="photos">Photos and the camera</h2>
+    <ul class="link-list" role="list">
+      <li class="link-list__item"><a href="https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia" rel="noopener">MediaDevices.getUserMedia() (MDN)</a> <span class="link-list__desc">How the page asks for the camera and what errors can come back.</span></li>
+      <li class="link-list__item"><a href="https://developer.mozilla.org/en-US/docs/Web/API/Window/createImageBitmap" rel="noopener">createImageBitmap() (MDN)</a> <span class="link-list__desc">How a photo file is decoded into pixels.</span></li>
+    </ul>
+  </section>
 
-  <h2 id="source">Source code and project guides</h2>
-  <ul role="list">
-    <li><a href="https://cvfinal-doc-scanner.netlify.app/guide/" rel="noopener">Course project guide</a>: the step-by-step guide this project followed.</li>
-    <li><a href="https://github.com/elisathRS/ColorPaletteExtractor_CVFinal" rel="noopener">GitHub repository</a>: all the code.</li>
-    <li><a href="https://github.com/elisathRS/ColorPaletteExtractor_CVFinal/blob/main/docs/00-architecture.md" rel="noopener">Architecture guide</a> (00-architecture.md)</li>
-    <li><a href="https://github.com/elisathRS/ColorPaletteExtractor_CVFinal/blob/main/docs/01-opencvjs-api-and-loading.md" rel="noopener">OpenCV.js API and loading</a> (01-opencvjs-api-and-loading.md)</li>
-    <li><a href="https://github.com/elisathRS/ColorPaletteExtractor_CVFinal/blob/main/docs/02-webassembly-memory-and-workers.md" rel="noopener">WebAssembly memory and workers</a> (02-webassembly-memory-and-workers.md)</li>
-    <li><a href="https://github.com/elisathRS/ColorPaletteExtractor_CVFinal/blob/main/docs/03-indexeddb-storage.md" rel="noopener">IndexedDB storage</a> (03-indexeddb-storage.md)</li>
-    <li><a href="https://github.com/elisathRS/ColorPaletteExtractor_CVFinal/blob/main/docs/04-netlify-deployment.md" rel="noopener">Netlify deployment</a> (04-netlify-deployment.md)</li>
-    <li><a href="https://github.com/elisathRS/ColorPaletteExtractor_CVFinal/blob/main/docs/05-troubleshooting-hangs-devtools.md" rel="noopener">Troubleshooting hangs with DevTools</a> (05-troubleshooting-hangs-devtools.md)</li>
-    <li><a href="https://github.com/elisathRS/ColorPaletteExtractor_CVFinal/blob/main/docs/ux-spec.md" rel="noopener">UX spec</a> (ux-spec.md)</li>
-  </ul>
+  <section class="link-group" aria-labelledby="storage">
+    <h2 id="storage">IndexedDB, storage and DevTools</h2>
+    <ul class="link-list" role="list">
+      <li class="link-list__item"><a href="https://developer.mozilla.org/en-US/docs/Web/API/IndexedDB_API/Using_IndexedDB" rel="noopener">Using IndexedDB (MDN)</a> <span class="link-list__desc">The browser database that keeps your library.</span></li>
+      <li class="link-list__item"><a href="https://developer.mozilla.org/en-US/docs/Web/API/Storage_API" rel="noopener">Storage API (MDN)</a> <span class="link-list__desc">How to check how much space a site has been given.</span></li>
+      <li class="link-list__item"><a href="https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria" rel="noopener">Storage quotas and eviction criteria (MDN)</a> <span class="link-list__desc">When a browser may remove saved data.</span></li>
+      <li class="link-list__item"><a href="https://developer.chrome.com/docs/devtools/storage/indexeddb" rel="noopener">Chrome DevTools: view and change IndexedDB data</a> <span class="link-list__desc">How to look inside the saved library while testing.</span></li>
+    </ul>
+  </section>
+
+  <section class="link-group" aria-labelledby="security">
+    <h2 id="security">Netlify and security</h2>
+    <ul class="link-list" role="list">
+      <li class="link-list__item"><a href="https://docs.netlify.com/manage/routing/headers/" rel="noopener">Netlify custom headers and the _headers file</a> <span class="link-list__desc">How the site's security rules are set.</span></li>
+      <li class="link-list__item"><a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/CSP" rel="noopener">Content Security Policy (MDN)</a> <span class="link-list__desc">The page rules that stop unwanted scripts from running.</span></li>
+    </ul>
+  </section>
+
+  <section class="link-group" aria-labelledby="tooling">
+    <h2 id="tooling">Claude Code and testing</h2>
+    <ul class="link-list" role="list">
+      <li class="link-list__item"><a href="https://code.claude.com/docs/en/sub-agents" rel="noopener">Claude Code subagents</a> <span class="link-list__desc">How the team of specialist helpers is defined.</span></li>
+      <li class="link-list__item"><a href="https://code.claude.com/docs/en/skills" rel="noopener">Claude Code skills</a> <span class="link-list__desc">How reusable instructions are packaged for those helpers.</span></li>
+      <li class="link-list__item"><a href="https://playwright.dev/" rel="noopener">Playwright</a> <span class="link-list__desc">The tool that runs the browser tests.</span></li>
+    </ul>
+  </section>
+
+  <section class="link-group" aria-labelledby="design">
+    <h2 id="design">Design and accessibility</h2>
+    <ul class="link-list" role="list">
+      <li class="link-list__item"><a href="https://developer.apple.com/design/human-interface-guidelines/" rel="noopener">Apple Human Interface Guidelines</a> <span class="link-list__desc">The design guidance behind the look and feel.</span></li>
+      <li class="link-list__item"><a href="https://developer.apple.com/design/human-interface-guidelines/accessibility" rel="noopener">HIG: Accessibility</a> <span class="link-list__desc">Apple's advice on making interfaces usable by everyone.</span></li>
+      <li class="link-list__item"><a href="https://www.w3.org/TR/WCAG22/" rel="noopener">Web Content Accessibility Guidelines (WCAG) 2.2</a> <span class="link-list__desc">The accessibility standard this app follows.</span></li>
+    </ul>
+  </section>
 </main>
 </body>
 </html>
