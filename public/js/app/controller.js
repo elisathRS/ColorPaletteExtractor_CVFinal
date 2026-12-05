@@ -368,7 +368,7 @@ let libErrorShown = false;
 let bannerSeen = { engine: '', db: '' };      // last banner state announced, so each change is announced once
 // getDB() rejects with ABORT ("closed while it was opening") when a reset/restart closed the library mid-open. That is not a failure:
 // wait for the reset to finish (bounded), then open once more. Transaction ABORTs never come from the getDB() await, so they are untouched.
-const isOpenAbort = (e) => e?.code === 'ABORT' && !e.cause && /while it was opening/i.test(e.message || '');
+const isOpenAbort = (e) => e?.openAborted === true;       // marker set by storage/db.js when closeDB()/deleteDatabase() interrupts an open
 async function initDb(retried = false) {
   store.set({ db: { status: 'opening' } });
   try {
