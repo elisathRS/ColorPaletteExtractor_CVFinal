@@ -459,27 +459,101 @@ Reading level: short sentences, no unexplained term. Each technical word is defi
 
 ## 8. Page outline: "Resources" (`resources.html`, `#page-resources`)
 
-Link list grouped by category. Each link: a text label that names the page (not "click here"), `rel="noopener"`, opens in the same tab, with a one-line plain description.
-The app itself makes no third-party requests; these are plain links only the user clicks. Loom: Vera should run a link check (HTTP 200) before release,
-because documentation sites move pages.
+A page of plain links, organized so a first-time visitor can pick a starting point and a returning visitor can scan by topic. The app itself makes no
+third-party requests; these are links only the user clicks. Vera: run a link check (HTTP 200) before release, because documentation sites move pages.
 
-| Category | Label → URL (confidence) |
-|---|---|
-| OpenCV.js 4.13.0 | OpenCV.js tutorials → https://docs.opencv.org/4.13.0/d5/d10/tutorial_js_root.html · Using OpenCV.js → https://docs.opencv.org/4.13.0/d0/d84/tutorial_js_usage.html · Hosted opencv.js build → https://docs.opencv.org/4.13.0/opencv.js (all official; paths are standard for the 4.x docs) |
-| K-means | K-Means clustering in OpenCV (tutorial) → https://docs.opencv.org/4.13.0/d1/d5c/tutorial_py_kmeans_opencv.html · Understanding K-Means → https://docs.opencv.org/4.13.0/de/d4d/tutorial_py_kmeans_understanding.html |
-| Web Workers | Using Web Workers (MDN) → https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Using_web_workers |
-| WebAssembly | WebAssembly (MDN) → https://developer.mozilla.org/en-US/docs/WebAssembly · webassembly.org → https://webassembly.org/ |
-| IndexedDB | Using IndexedDB (MDN) → https://developer.mozilla.org/en-US/docs/Web/API/IndexedDB_API/Using_IndexedDB |
-| Storage | Storage API (MDN) → https://developer.mozilla.org/en-US/docs/Web/API/Storage_API · Storage quotas and eviction criteria → https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria |
-| Camera | MediaDevices.getUserMedia() (MDN) → https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia |
-| Netlify | Custom headers and the `_headers` file → https://docs.netlify.com/manage/routing/headers/ (Netlify reorganized its docs; the older path https://docs.netlify.com/routing/headers/ redirects. Confidence medium: check one before release) |
-| DevTools | Chrome DevTools: View and change IndexedDB data → https://developer.chrome.com/docs/devtools/storage/indexeddb |
-| Design | Apple Human Interface Guidelines → https://developer.apple.com/design/human-interface-guidelines/ |
-| Accessibility | WCAG 2.2 → https://www.w3.org/TR/WCAG22/ |
-| Source code | GitHub repository → https://github.com/elisathRS/ColorPaletteExtractor_CVFinal |
-| Project guides | `docs/` in the repo, link each to `https://github.com/elisathRS/ColorPaletteExtractor_CVFinal/blob/main/docs/<file>`: 00-architecture.md, 01-opencvjs-api-and-loading.md, 02-webassembly-memory-and-workers.md, 03-indexeddb-storage.md, 04-netlify-deployment.md, 05-troubleshooting-hangs-devtools.md, ux-spec.md |
+### 8.1 Page order (top to bottom)
 
-A note at the top of the page: "These links open other websites. This app doesn’t send them anything."
+0. **Header (unchanged).** Toolbar, "Back to the app" (`.page__back`, first in the tab order after the skip link), `h1` "Resources", then the lede, word for
+   word: "These links open other websites. This app doesn’t send them anything."
+1. **Start here.** Three link cards in `nav.link-cards` with `aria-label="Start here"` (no visible heading; the `aria-label` names the landmark).
+2. **The eight sections**, each a `section.link-group` with an `h2`, in this order: This project · OpenCV.js and k-means · WebAssembly and Web Workers ·
+   Photos and the camera · IndexedDB, storage and DevTools · Netlify and security · Claude Code and testing · Design and accessibility.
+
+No table of contents: with three cards and eight short sections the page reads in one scroll, and the `h2` headings already give screen reader users a heading
+list to jump by.
+
+### 8.2 Rules for every link
+
+- **Label** names the page (not "click here", not a bare URL). Page names such as "Using IndexedDB (MDN)" are allowed in labels because they are the real page
+  titles; descriptions follow the copy rules (section 5).
+- **Description** is one line: what you will use the page for. Own words, plain, no "we", no jargon, ends with a period, about 12 words at most. Start with a
+  verb or a noun phrase about the user's goal ("Learn how...", "Read how...", "Check how..."). Do not copy the page's own summary.
+- **Same tab, `rel="noopener"`, no `target`.** The internal link (How it works) needs no `rel` but has no `target` either.
+- Link text is inside the link; the description sits next to it in a `span` and is not part of the link, so a screen reader hears the link name first and the
+  description after it. Each link must stay distinguishable by its label alone (WCAG 2.4.4).
+- Each URL appears once on the page. All 28 URLs from the previous version stay.
+
+### 8.3 Start here: three cards
+
+Card = `a.link-card` containing `span.link-card__title` and `span.link-card__desc`. The whole card is the link (target at least 44 px tall).
+
+| Title | Description | URL |
+|---|---|---|
+| Course project guide | The step-by-step guide this project followed. | https://cvfinal-doc-scanner.netlify.app/guide/ |
+| Source code on GitHub | Browse every file this app is made of. | https://github.com/elisathRS/ColorPaletteExtractor_CVFinal |
+| How it works | Read what happens to your photo, in plain words. | /how-it-works.html (internal) |
+
+### 8.4 Link-to-section table (every URL, in page order)
+
+`B` = `https://github.com/elisathRS/ColorPaletteExtractor_CVFinal`. "New" = not on the previous page. Descriptions below are the proposed copy; Loom may
+shorten but not lengthen them.
+
+| Section (`h2`) | Label | URL | New | Description (what you'll use it for) |
+|---|---|---|---|---|
+| This project | Docs folder | `B/tree/main/docs` | yes | See every project guide in one place. |
+| This project | Architecture guide (00-architecture.md) | `B/blob/main/docs/00-architecture.md` | | Learn how the parts of the app fit together. |
+| This project | OpenCV.js API and loading (01-opencvjs-api-and-loading.md) | `B/blob/main/docs/01-opencvjs-api-and-loading.md` | | Check how the color engine starts and what it can do. |
+| This project | WebAssembly memory and workers (02-webassembly-memory-and-workers.md) | `B/blob/main/docs/02-webassembly-memory-and-workers.md` | | Read how the engine stays fast and frees its memory. |
+| This project | IndexedDB storage (03-indexeddb-storage.md) | `B/blob/main/docs/03-indexeddb-storage.md` | | Read how your library is saved in this browser. |
+| This project | Netlify deployment (04-netlify-deployment.md) | `B/blob/main/docs/04-netlify-deployment.md` | | See how the site is published and kept safe. |
+| This project | Troubleshooting hangs with DevTools (05-troubleshooting-hangs-devtools.md) | `B/blob/main/docs/05-troubleshooting-hangs-devtools.md` | | Follow the steps when something freezes or won’t save. |
+| This project | UX spec (ux-spec.md) | `B/blob/main/docs/ux-spec.md` | | Read how every screen, message and wait was designed. |
+| This project | UI spec (ui-spec.md) | `B/blob/main/docs/ui-spec.md` | yes | Look up the colors, spacing and glass look of each part. |
+| This project | Color rules (color-rules.md) | `B/blob/main/docs/color-rules.md` | yes | See how palette colors are chosen, named and checked. |
+| This project | Expert roster (expert-roster.md) | `B/blob/main/docs/expert-roster.md` | yes | Meet the team roles that built this app. |
+| This project | Agent brains (agent-brains.md) | `B/blob/main/docs/agent-brains.md` | yes | See how each team member was set up to work. |
+| This project | Hand-off log (handoff-log.md) | `B/blob/main/docs/handoff-log.md` | yes | Follow who handed what to whom, and what was reviewed. |
+| OpenCV.js and k-means | OpenCV.js tutorials | https://docs.opencv.org/4.13.0/d5/d10/tutorial_js_root.html | | Start here to learn OpenCV in the browser. |
+| OpenCV.js and k-means | Using OpenCV.js | https://docs.opencv.org/4.13.0/d0/d84/tutorial_js_usage.html | | Learn how to load it and call it from a page. |
+| OpenCV.js and k-means | Hosted opencv.js 4.13.0 build | https://docs.opencv.org/4.13.0/opencv.js | | Get the exact file this app ships with. |
+| OpenCV.js and k-means | Changing colour spaces | https://docs.opencv.org/4.13.0/db/d64/tutorial_js_colorspaces.html | yes | See how a photo is converted to another color system. |
+| OpenCV.js and k-means | K-Means clustering in OpenCV | https://docs.opencv.org/4.13.0/d1/d5c/tutorial_py_kmeans_opencv.html | | Follow a worked example of the method this app uses. |
+| OpenCV.js and k-means | Understanding K-Means clustering | https://docs.opencv.org/4.13.0/de/d4d/tutorial_py_kmeans_understanding.html | | Understand the idea behind it, step by step. |
+| WebAssembly and Web Workers | WebAssembly (MDN) | https://developer.mozilla.org/en-US/docs/WebAssembly | | Learn what lets a web page run fast programs like this one. |
+| WebAssembly and Web Workers | webassembly.org | https://webassembly.org/ | | Visit the home of the WebAssembly project. |
+| WebAssembly and Web Workers | Using Web Workers (MDN) | https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Using_web_workers | | Learn how work runs in the background so the page stays smooth. |
+| Photos and the camera | MediaDevices.getUserMedia() (MDN) | https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia | | Read how a page asks to use your camera. |
+| Photos and the camera | createImageBitmap() (MDN) | https://developer.mozilla.org/en-US/docs/Web/API/Window/createImageBitmap | | Read how a photo file is opened and read. |
+| IndexedDB, storage and DevTools | Using IndexedDB (MDN) | https://developer.mozilla.org/en-US/docs/Web/API/IndexedDB_API/Using_IndexedDB | | Learn how a page keeps data in your browser. |
+| IndexedDB, storage and DevTools | Storage API (MDN) | https://developer.mozilla.org/en-US/docs/Web/API/Storage_API | | Check how much space a site can use. |
+| IndexedDB, storage and DevTools | Storage quotas and eviction criteria (MDN) | https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria | | Find out when a browser may remove saved data. |
+| IndexedDB, storage and DevTools | Chrome DevTools: view and change IndexedDB data | https://developer.chrome.com/docs/devtools/storage/indexeddb | | Look inside your saved library when you need to. |
+| Netlify and security | Netlify custom headers and the _headers file | https://docs.netlify.com/manage/routing/headers/ | | See how the site’s safety rules are set. |
+| Netlify and security | Content Security Policy (MDN) | https://developer.mozilla.org/en-US/docs/Web/HTTP/CSP | | Read how a page limits what it is allowed to load. |
+| Claude Code and testing | Subagents (Claude Code) | https://code.claude.com/docs/en/sub-agents | yes | Learn how the team members were defined. |
+| Claude Code and testing | Skills (Claude Code) | https://code.claude.com/docs/en/skills | yes | Learn how shared know-how was packaged for the team. |
+| Claude Code and testing | Playwright | https://playwright.dev/ | | See the tool that tests the app in a real browser. |
+| Design and accessibility | Apple Human Interface Guidelines | https://developer.apple.com/design/human-interface-guidelines/ | | Read the design guidance behind the look and feel. |
+| Design and accessibility | HIG: Accessibility | https://developer.apple.com/design/human-interface-guidelines/accessibility | yes | Learn how to design so everyone can use an app. |
+| Design and accessibility | Web Content Accessibility Guidelines (WCAG) 2.2 | https://www.w3.org/TR/WCAG22/ | | Check the accessibility standard this app follows. |
+
+Count: 3 cards + 36 table rows = 39 links, 28 existing and 11 new (10 marked "yes" plus the How it works card). Netlify note: the older path https://docs.netlify.com/routing/headers/ redirects to the
+one above; Vera checks the new path before release.
+
+### 8.5 States and accessibility for this page
+
+- **Offline or a site is down:** the page itself still works (it is a static page); a link that cannot load shows the browser’s own message. No in-app
+  handling and no extra copy.
+- **Keyboard:** Tab order follows reading order: skip link, toolbar, Back to the app, cards, then each section’s links. Links show the standard focus ring
+  (3:1 or more). No keyboard traps, no custom key handling.
+- **Screen reader:** one `main`, `nav` landmark named "Start here", each `section` named by its `h2` through `aria-labelledby`, lists with `role="list"` so
+  the item count is announced even with list styles removed.
+- **Reflow:** at 320 px wide, cards stack in one column and nothing scrolls sideways; long URLs never show as text, only labels. Targets: cards and list
+  links at least 24 px tall (44 px recommended).
+- **Surfaces:** cards and groups are solid surfaces with a hairline ring, no glass on content, so text contrast holds over any background (section 6.5).
+- **Test hooks for Vera:** count of `a[href]` inside `main` is 39; every external link has `rel` containing `noopener` and no `target`; every `section` has an
+  `aria-labelledby` pointing at an existing `h2` id; all 28 old URLs are still present (`git show HEAD:public/resources.html`).
 
 ## 9. Definition of done for this spec (what Loom and Vera check)
 - Every id in 2.2 exists. Every row in section 3 has a reachable UI, exact copy, an announcement, and (for waits) a working timeout; Vera can drive them from a
