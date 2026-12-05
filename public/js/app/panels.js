@@ -1,5 +1,5 @@
 // Settings sheet, Repair sheet, Rename dialog and Reset dialog (all native <dialog>, see ui/sheets.js).
-import { DB_NAME, DB_VERSION, getDB, setSettings, countPalettes, estimate, persisted, resetLibrary, getLastSettingsError } from '../storage/index.js';
+import { DB_NAME, DB_VERSION, getDB, setSettings, countPalettes, estimate, persisted, resetLibrary, getLastSettingsError, getOpenTrace } from '../storage/index.js';
 import { store } from './state.js';
 import { client, restartEngine } from './engine.js';
 import { TIMEOUTS, LIMITS, DEFAULT_SETTINGS, OPENCV_VERSION, clampK } from './config.js';
@@ -125,7 +125,18 @@ function settingsReadStatus() {
   } catch { return 'OK'; }
 }
 
-function renderDetails(heap) {
+function openTraceText() {
+  try { const t = getOpenTrace(); return Array.isArray(t) && t.length ? t.map(String).join('\n') : 'none'; } catch { return 'none'; }
+}
+
+function storageRows(st) {
+  const est = st?.est, pers = st?.pers;
+  let e = 'unavailable';
+  try { if (est && Number.isFinite(est.usage) && Number.isFinite(est.quota)) e = `${formatBytes(est.usage)} of ${formatBytes(est.quota)}`; } catch { e = 'unavailable'; }
+  return [['Storage estimate', e], ['Persistent', pers === true ? 'yes' : pers === false ? 'no' : 'unknown']];
+}
+
+function renderDetails(heap, st) {
   const s = store.get(), info = client.readyInfo;
   const rows = [
     ['OpenCV', `OpenCV ${info?.opencv || OPENCV_VERSION}`],
@@ -139,6 +150,8 @@ function renderDetails(heap) {
     ['IndexedDB available', idbAvailable()],
     ['Site address', location.origin],
     ['Secure page', window.isSecureContext ? 'Yes' : 'No'],
+    ['Open trace', openTraceText()],
+    ...storageRows(st),
   ];
   const dl = $('repair-details-list'); clear(dl);
   for (const [k, v] of rows) dl.append(el('dt', { text: k }), el('dd', { text: v }));
@@ -147,11 +160,11 @@ function renderDetails(heap) {
 
 async function refreshRepair() {
   renderDetails(null);          // details always render, even if a later await fails
-  let heap = null;
-  try { await refreshRepairBody((h) => { heap = h; }); } finally { renderDetails(heap); }
+  let heap = null, st = null;
+  try { await refreshRepairBody((h) => { heap = h; }, (v) => { st = v; }); } finally { renderDetails(heap, st); }
 }
 
-async function refreshRepairBody(setHeap) {
+async function refreshRepairBody(setHeap, setStorage) {
   const s = store.get();
   $('repair-intro').textContent = s.db.status === 'repair' ? COPY.repairIntroRepair : COPY.repairIntro;
   // engine
@@ -169,6 +182,7 @@ async function refreshRepairBody(setHeap) {
   $('repair-library-count').textContent = count == null ? `Library: ${COPY.notAvailable}` : COPY.libraryCountRepair(count);
   // storage
   const [est, pers] = await Promise.all([withTimeout(estimate(), TIMEOUTS.infoMs).catch(() => null), withTimeout(persisted(), TIMEOUTS.infoMs).catch(() => null)]);
+  setStorage({ est, pers });
   $('repair-storage-used').textContent = est ? COPY.storageUsingAbout(formatBytes(est.usage), formatBytes(est.quota)) : COPY.storageUnknown;
   $('repair-storage-persist').textContent = pers === true ? COPY.persistYes : pers === false ? COPY.persistNo : COPY.storageUnknown;
 }
